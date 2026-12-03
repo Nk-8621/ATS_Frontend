@@ -1,0 +1,133 @@
+/* Shared API contracts. Field names match the JSON the .NET API returns (camelCase). */
+
+export type HireType = 'Internal' | 'Client';
+
+/* ---------- Job Descriptions (Nandakishore) ---------- */
+
+/** One row of GET /api/job-descriptions (requisitions the user can see, with JD status). */
+export interface JdListItem {
+  requisitionId: number;
+  reqCode: string;
+  title: string;
+  recruiterName: string;
+  hireType: HireType;
+  clientName: string | null;
+  openings: number;
+  hasJd: boolean;
+  jdFileName: string | null;
+}
+
+export interface JdFile {
+  documentId: number;
+  fileName: string;
+}
+
+/** GET /api/requisitions/{requisitionId}/job-description. JD fields are null when no JD exists yet. */
+export interface JobDescription {
+  requisitionId: number;
+  reqCode: string;
+  title: string;
+  hireType: HireType;
+  clientName: string | null;
+  experienceRequired: string | null;
+  qualification: string | null;
+  budgetRange: string | null;
+  noticePeriod: string | null;
+  keySkills: string | null;
+  responsibilities: string | null;
+  jdFile: JdFile | null;
+}
+
+/** Body of PUT /api/requisitions/{requisitionId}/job-description (creates or updates). */
+export interface SaveJobDescriptionRequest {
+  hireType: HireType;
+  clientName: string | null;
+  experienceRequired: string | null;
+  qualification: string | null;
+  budgetRange: string | null;
+  noticePeriod: string | null;
+  keySkills: string | null;
+  responsibilities: string | null;
+}
+
+/* ---------- Recruiter Dashboard (API owned by Sameer, T24) ---------- */
+
+export interface DashboardKpis {
+  openRequisitions: number;
+  profiles: number;
+  callsToday: number;
+  connected: number;
+  shortlisted: number;
+  interviews: number;
+  selected: number;
+  offered: number;
+}
+
+/** Cumulative funnel: a candidate counts at every stage they have reached. */
+export interface FunnelRow {
+  requisitionId: number;
+  reqCode: string;
+  title: string;
+  openings: number;
+  profiles: number;
+  screened: number;
+  called: number;
+  scheduled: number;
+  selected: number;
+  offered: number;
+  onboarded: number;
+  rejected: number;
+}
+
+/** GET /api/dashboard/recruiter - scoped to the logged-in recruiter. */
+export interface RecruiterDashboard {
+  asOfDate: string; // yyyy-MM-dd
+  dailyCallTarget: number;
+  kpis: DashboardKpis;
+  funnel: FunnelRow[];
+}
+
+/* ---------- Users ---------- */
+
+export type Role = 'Recruiter' | 'HR Manager';
+
+/** GET /api/auth/me, GET /api/users/recruiters, GET /api/dev/users */
+export interface UserSummary {
+  userId: number;
+  fullName: string;
+  role: Role;
+}
+
+/* ---------- Requisitions ---------- */
+
+export type RequisitionStatus = 'Open' | 'On hold' | 'Closed';
+export const REQUISITION_STATUSES: RequisitionStatus[] = ['Open', 'On hold', 'Closed'];
+
+/** One row of GET /api/requisitions */
+export interface Requisition {
+  requisitionId: number;
+  reqCode: string;
+  title: string;
+  location: string;
+  openings: number;
+  status: RequisitionStatus;
+  recruiterUserId: number;
+  recruiterName: string;
+  createdOn: string; // ISO, UTC
+}
+
+/** POST /api/requisitions. recruiterUserId is required for HR Managers; recruiters own what they create. */
+export interface CreateRequisitionRequest {
+  title: string;
+  location: string;
+  openings: number;
+  recruiterUserId?: number;
+}
+
+/* ---------- Errors ---------- */
+
+/** Standard error body from the API (see common backend infrastructure, T07). */
+export interface ApiErrorBody {
+  message?: string;
+  errors?: Record<string, string[]>;
+}
