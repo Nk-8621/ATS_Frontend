@@ -5,25 +5,44 @@ The API and database scripts live in the separate **ATS - B_Phase 1** folder.
 
 ## Structure
 
+The folders follow the company's TechEff frontend (Angular), adapted to React:
+
 ```
 ATS - F_Phase 1/
 ├── package.json, vite.config.ts, tsconfig.json, index.html
-├── .env.example            copy to .env.local
+├── .env.example                    copy to .env.local (optional)
 └── src/
-    ├── pages/              Screens (UI): RequisitionsPage, JobDescriptionsPage, RecruiterDashboardPage
-    ├── api/                Calls to the backend (one file per area) + types.ts (API contracts)
-    │   └── mock/           Sample data used when VITE_USE_MOCKS=true
-    ├── utils/              Validation rules (+ unit tests)
-    ├── components/         Shared UI pieces (KPI tile, banner, empty state…)
-    ├── auth/               Signed-in user context + development "Sign in as" picker
-    ├── App.tsx             Tabs and routes
-    └── styles.css
+    ├── main.tsx                    starts the app
+    ├── styles.css
+    ├── app/
+    │   ├── App.tsx                 root component (header + routes)
+    │   └── app.routes.tsx          pages, URLs and tab names
+    ├── environments/
+    │   └── environment.ts          settings (API base URL, sample data mode, dev sign-in)
+    ├── pages/                      one folder per screen
+    │   ├── requisitions/           RequisitionsPage.tsx
+    │   ├── job-descriptions/       JobDescriptionsPage.tsx
+    │   └── recruiter-dashboard/    RecruiterDashboardPage.tsx
+    └── shared/
+        ├── components/             reusable UI, one folder each: header, dev-user-switcher,
+        │                           banner, empty-state, loading, kpi-tile, progress-bar
+        ├── constants/apiCodes.ts   every backend API path in one place
+        ├── http-interceptors/      api-interceptor.ts: adds the sign-in header, turns API errors into ApiError
+        ├── models/                 common.ts (API types), api-error.ts
+        ├── services/
+        │   ├── http/               http.service.ts: low-level fetch calls
+        │   ├── api/                one service per area: requisitions, users, job-descriptions, dashboard
+        │   │   └── mock/           sample data used when VITE_USE_MOCKS=true
+        │   ├── token/              token.service.ts: who is signed in (dev user id, later the login token)
+        │   └── common/             CurrentUserContext.tsx: the signed-in user for role-based UI
+        └── validators/             form validation rules (+ unit tests)
 ```
 
-The layers mirror the backend:
-- **pages** match the Api layer: what the user sees.
-- **utils** match Logic: the same validation rules.
-- **api** matches Repository: where data comes from.
+**Adding a new screen** (for example Screening & Calling):
+1. Add the API paths to `shared/constants/apiCodes.ts` and the types to `shared/models/common.ts`.
+2. Add `shared/services/api/<area>.service.ts` that calls `httpService` with those paths.
+3. Add `pages/<screen-name>/<ScreenName>Page.tsx`, using components from `shared/components`.
+4. Add one line to `app/app.routes.tsx` (URL, tab name, page).
 
 ## Pages
 
@@ -58,4 +77,4 @@ npm run build        # type-check + production build
 
 **To run against the backend**, start the API in Visual Studio, run `npm run dev`, then open http://localhost:5173/requisitions. Switch between Anil (Recruiter) and the HR Manager with the picker.
 
-API contracts the pages expect are in `src/api/types.ts`. Each file in `src/api/` lists its endpoints at the top.
+API contracts the pages expect are in `src/shared/models/common.ts`. Each file in `src/shared/services/api/` lists its endpoints at the top.
