@@ -45,15 +45,17 @@ npm test             # validation unit tests
 npm run build        # type-check + production build
 ```
 
-### Settings (`.env.local`)
+### Settings (`.env.local`, optional)
+
+**No `.env.local` is needed to run against the local API.** By default `npm run dev` calls the real API at `http://localhost:5001` and shows the dev sign-in picker. Create `.env.local` (copy `.env.example`) only to change something, for example `VITE_USE_MOCKS=true` to work without the backend.
 
 | Setting | Use |
 | --- | --- |
 | `VITE_USE_MOCKS=true` | No backend needed: Requisitions and Job Descriptions use sample data; the Dashboard shows its empty state |
 | `VITE_USE_MOCKS=false` | Pages call the real API |
-| `VITE_API_PROXY_TARGET` | Where `/api` is forwarded in development (default `https://localhost:7001`, the backend's https profile) |
-| `VITE_DEV_AUTH=true` | Shows **"Sign in as (dev)"** at the top right and sends the `X-User-Id` header (temporary, until real login) |
+| `VITE_API_PROXY_TARGET` | Where `/api` is forwarded in development (default `http://localhost:5001`, the API's plain-HTTP port) |
+| `VITE_DEV_AUTH` | Shows **"Sign in as (dev)"** at the top right and sends the `X-User-Id` header (temporary, until real login). On by default in `npm run dev`; set `false` to turn it off. |
 
-**To run against the backend**, set `VITE_USE_MOCKS=false` and `VITE_DEV_AUTH=true`, start the API, then open http://localhost:5173/requisitions. Switch between Anil (Recruiter) and the HR Manager with the picker.
+**To run against the backend**, start the API in Visual Studio, run `npm run dev`, then open http://localhost:5173/requisitions. Switch between Anil (Recruiter) and the HR Manager with the picker.
 
 API contracts the pages expect are in `src/api/types.ts`. Each file in `src/api/` lists its endpoints at the top.

@@ -6,8 +6,13 @@ const DEV_USER_KEY = 'ats.devUserId';
 
 export const useMocks = import.meta.env.VITE_USE_MOCKS === 'true';
 
-/** Development sign-in (X-User-Id header) until username/password login (T08) is built. */
-export const devAuth = import.meta.env.VITE_DEV_AUTH === 'true';
+/**
+ * Development sign-in (X-User-Id header) until username/password login (T08) is built.
+ * On by default when running `npm run dev`; never on in a production build unless VITE_DEV_AUTH=true.
+ */
+export const devAuth =
+  import.meta.env.VITE_DEV_AUTH === 'true' ||
+  (import.meta.env.VITE_DEV_AUTH === undefined && import.meta.env.DEV);
 
 export function getDevUserId(): number | null {
   try {

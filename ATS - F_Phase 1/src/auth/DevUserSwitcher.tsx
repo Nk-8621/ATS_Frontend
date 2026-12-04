@@ -5,18 +5,39 @@ import type { UserSummary } from '../api/types';
 
 /**
  * DEVELOPMENT ONLY: "Sign in as" picker that sets the X-User-Id header.
- * Shown when VITE_DEV_AUTH=true or in sample data mode. Removed when real login (T08) arrives.
+ * Shown when dev sign-in is on (default in `npm run dev`) or in sample data mode.
+ * Removed when real login (T08) arrives.
  */
 export default function DevUserSwitcher() {
   const [users, setUsers] = useState<UserSummary[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const enabled = devAuth || useMocks;
 
   useEffect(() => {
     if (!enabled) return;
-    usersApi.devUsers().then(setUsers).catch(() => setUsers([]));
+    usersApi
+      .devUsers()
+      .then((list) => {
+        setUsers(list);
+        setError(list.length === 0 ? 'No active users found in the database.' : null);
+      })
+      .catch((e: unknown) => {
+        setUsers([]);
+        setError(e instanceof Error ? e.message : 'Could not load users.');
+      });
   }, [enabled]);
 
-  if (!enabled || users.length === 0) return null;
+  if (!enabled) return null;
+
+  if (error) {
+    return (
+      <span className="dev-switch er" title="GET /api/dev/users failed. Check that the API is running and the database tables exist.">
+        Dev sign-in unavailable: {error}
+      </span>
+    );
+  }
+
+  if (users.length === 0) return null;
 
   const current = getDevUserId() ?? (useMocks ? 2 : '');
 
