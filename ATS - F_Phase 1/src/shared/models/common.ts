@@ -50,6 +50,51 @@ export interface SaveJobDescriptionRequest {
   responsibilities: string | null;
 }
 
+/* ---------- Profiles (Nandakishore) ---------- */
+
+/** An attached file (resume, PAN copy). */
+export interface DocumentFile {
+  documentId: number;
+  fileName: string;
+}
+
+/** One candidate profile on a requisition: GET /api/requisitions/{requisitionId}/profiles */
+export interface CandidateProfile {
+  applicationId: number;
+  candidateId: number;
+  requisitionId: number;
+  fullName: string;
+  mobile: string; // 10 digits
+  email: string;
+  experienceYrs: number;
+  location: string | null;
+  qualification: string | null;
+  ctcLpa: number | null;
+  sourceId: number;
+  sourceName: string;
+  resume: DocumentFile | null;
+  pan: DocumentFile | null;
+  createdOn: string; // ISO, UTC
+}
+
+/** Body of POST /profiles (add) and PUT /profiles/{candidateId} (edit). */
+export interface SaveProfileRequest {
+  fullName: string;
+  mobile: string;
+  email: string;
+  experienceYrs: number;
+  location: string | null;
+  qualification: string | null;
+  ctcLpa: number | null;
+  sourceId: number;
+}
+
+/** GET /api/candidate-sources */
+export interface CandidateSource {
+  sourceId: number;
+  name: string;
+}
+
 /* ---------- Recruiter Dashboard (API owned by Sameer, T24) ---------- */
 
 export interface DashboardKpis {

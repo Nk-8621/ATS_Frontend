@@ -1,0 +1,131 @@
+/* In-memory stand-in for the Profiles API, used only when VITE_USE_MOCKS=true.
+   Same rules as the API (scope, duplicate mobile/email). Changes last until the page is reloaded. */
+import { ApiError } from '../../../models/api-error';
+import type { CandidateProfile, CandidateSource, DocumentFile, SaveProfileRequest } from '../../../models/common';
+import { mockCurrentUser } from '../users.service';
+import { mockDelay, mockRequisitions } from './mockStore';
+
+export const mockSources: CandidateSource[] = [
+  { sourceId: 1, name: 'Manual upload' },
+  { sourceId: 2, name: 'Naukri' },
+  { sourceId: 3, name: 'LinkedIn' },
+  { sourceId: 4, name: 'Referral' },
+  { sourceId: 5, name: 'Walk-in' },
+  { sourceId: 6, name: 'Other' },
+  { sourceId: 7, name: 'CSV upload' },
+];
+
+const seededOn = new Date().toISOString();
+let nextId = 100;
+let nextDocId = 500;
+
+function seed(requisitionId: number, candidateId: number, fullName: string, exp: number, ctc: number | null): CandidateProfile {
+  const first = fullName.split(' ')[0].toLowerCase();
+  return {
+    applicationId: candidateId,
+    candidateId,
+    requisitionId,
+    fullName,
+    mobile: String(9848010000 + candidateId),
+    email: `${first}@mail.com`,
+    experienceYrs: exp,
+    location: 'Hyderabad',
+    qualification: 'B.Tech',
+    ctcLpa: ctc,
+    sourceId: 2,
+    sourceName: 'Naukri',
+    resume: { documentId: 400 + candidateId, fileName: `${first}_resume.pdf` },
+    pan: null,
+    createdOn: seededOn,
+  };
+}
+
+const profiles: CandidateProfile[] = [
+  seed(1, 1, 'Ravi Kumar', 6, 14),
+  seed(1, 2, 'Sneha Reddy', 4.5, 9.5),
+  seed(2, 3, 'Arjun Mehta', 3, 7),
+  seed(4, 4, 'Divya Nair', 0, null),
+];
+
+function visibleRequisition(requisitionId: number) {
+  const me = mockCurrentUser();
+  const r = mockRequisitions.find((x) => x.requisitionId === requisitionId);
+  if (!r || (me.role === 'Recruiter' && r.recruiterUserId !== me.userId)) {
+    throw new ApiError(404, 'The requisition was not found.');
+  }
+  return r;
+}
+
+function find(requisitionId: number, candidateId: number): CandidateProfile {
+  visibleRequisition(requisitionId);
+  const p = profiles.find((x) => x.requisitionId === requisitionId && x.candidateId === candidateId);
+  if (!p) throw new ApiError(404, 'The profile was not found on this requisition.');
+  return p;
+}
+
+function checkDuplicates(body: SaveProfileRequest, exceptCandidateId?: number) {
+  const errors: Record<string, string[]> = {};
+  const others = profiles.filter((p) => p.candidateId !== exceptCandidateId);
+  if (others.some((p) => p.mobile === body.mobile)) errors.mobile = ['A profile with this mobile number already exists.'];
+  if (others.some((p) => p.email.toLowerCase() === body.email.toLowerCase())) errors.email = ['A profile with this email already exists.'];
+  if (Object.keys(errors).length) throw new ApiError(400, 'A profile with this mobile or email already exists.', errors);
+}
+
+function apply(p: CandidateProfile, body: SaveProfileRequest) {
+  Object.assign(p, body, {
+    email: body.email.toLowerCase(),
+    sourceName: mockSources.find((s) => s.sourceId === body.sourceId)?.name ?? 'Manual upload',
+  });
+}
+
+export const mockProfiles = {
+  async list(requisitionId: number): Promise<CandidateProfile[]> {
+    await mockDelay();
+    visibleRequisition(requisitionId);
+    return profiles
+      .filter((p) => p.requisitionId === requisitionId)
+      .sort((a, b) => b.applicationId - a.applicationId)
+      .map((p) => ({ ...p }));
+  },
+
+  async sources(): Promise<CandidateSource[]> {
+    return mockSources;
+  },
+
+  async add(requisitionId: number, body: SaveProfileRequest): Promise<CandidateProfile> {
+    await mockDelay();
+    visibleRequisition(requisitionId);
+    checkDuplicates(body);
+    const id = nextId++;
+    const created: CandidateProfile = {
+      ...seed(requisitionId, id, body.fullName, body.experienceYrs, body.ctcLpa),
+      resume: null,
+      createdOn: new Date().toISOString(),
+    };
+    apply(created, body);
+    profiles.push(created);
+    return { ...created };
+  },
+
+  async update(requisitionId: number, candidateId: number, body: SaveProfileRequest): Promise<CandidateProfile> {
+    await mockDelay();
+    const p = find(requisitionId, candidateId);
+    checkDuplicates(body, candidateId);
+    apply(p, body);
+    return { ...p };
+  },
+
+  async uploadResume(requisitionId: number, candidateId: number, file: File): Promise<DocumentFile> {
+    await mockDelay();
+    const p = find(requisitionId, candidateId);
+    p.resume = { documentId: nextDocId++, fileName: file.name };
+    return { ...p.resume };
+  },
+
+  async uploadPan(requisitionId: number, candidateId: number, file: File): Promise<DocumentFile> {
+    await mockDelay();
+    const p = find(requisitionId, candidateId);
+    p.pan = { documentId: nextDocId++, fileName: file.name };
+    return { ...p.pan };
+  },
+};

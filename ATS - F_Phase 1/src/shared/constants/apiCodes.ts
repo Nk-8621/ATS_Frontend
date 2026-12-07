@@ -18,6 +18,13 @@ export const apis = {
   jobDescription: (requisitionId: number) => `/requisitions/${requisitionId}/job-description`,
   jobDescriptionFile: (requisitionId: number) => `/requisitions/${requisitionId}/job-description/file`,
 
+  // Profiles (Nandakishore)
+  profiles: (requisitionId: number) => `/requisitions/${requisitionId}/profiles`,
+  profile: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}`,
+  profileResume: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/resume`,
+  profilePan: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/pan`,
+  candidateSources: '/candidate-sources',
+
   // Recruiter Dashboard (Sameer, T24)
   recruiterDashboard: '/dashboard/recruiter',
 };

@@ -48,8 +48,8 @@ ATS - F_Phase 1/
 
 | Page | Status |
 | --- | --- |
-| Requisitions | Create (job title, location, openings), list, status change, HR Manager reassignment. Job posting and Profiles are not included yet. |
-| Job Descriptions | Complete on sample data; waiting for the JD API |
+| Requisitions | Create (job title, location, openings), list, status change, HR Manager reassignment, and **Profiles**: candidates on a requisition (add, edit, resume and PAN upload; duplicate mobile/email blocked). Job posting ticks are not included yet. |
+| Job Descriptions | Complete, using the JD API |
 | Recruiter Dashboard | UI only; waiting for Sameer's `GET /api/dashboard/recruiter` |
 
 ## Run

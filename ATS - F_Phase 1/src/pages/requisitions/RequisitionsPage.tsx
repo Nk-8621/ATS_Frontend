@@ -7,6 +7,7 @@ import { useCurrentUser } from '../../shared/services/common/CurrentUserContext'
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
+import ProfilesPanel from './ProfilesPanel';
 import {
   REQ_LIMITS,
   validateNewRequisition,
@@ -15,8 +16,9 @@ import {
 } from '../../shared/validators/requisitionValidation';
 
 /*
-  Requisitions page (screen S3). In scope now: create, list, status, HR Manager reassignment.
-  Not yet: job posting ticks and the Profiles / Status tracker sub-views.
+  Requisitions page (screen S3). In scope now: create, list, status, HR Manager reassignment,
+  and Profiles (candidates on a requisition, in ProfilesPanel).
+  Not yet: job posting ticks and the Status tracker sub-view.
 */
 
 const emptyForm: NewRequisitionForm = { title: '', location: '', openings: '1', recruiterUserId: '' };
@@ -38,6 +40,7 @@ export default function RequisitionsPage() {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [profilesId, setProfilesId] = useState<number | null>(null); // requisition whose Profiles are open
   const titleInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -139,6 +142,8 @@ export default function RequisitionsPage() {
       setBusyId(null);
     }
   };
+
+  const profilesRequisition = rows.find((r) => r.requisitionId === profilesId) ?? null;
 
   if (userLoading) return <Loading />;
   if (!user) return <Banner kind="error">{userError ?? 'Please sign in.'}</Banner>;
@@ -260,11 +265,15 @@ export default function RequisitionsPage() {
                   <th className="num">Openings</th>
                   <th>Status</th>
                   {isHr && <th>Recruiter</th>}
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.requisitionId} className={r.requisitionId === highlightId ? 'selected' : undefined}>
+                  <tr
+                    key={r.requisitionId}
+                    className={r.requisitionId === highlightId || r.requisitionId === profilesId ? 'selected' : undefined}
+                  >
                     <td>{r.reqCode}</td>
                     <td>{r.title}</td>
                     <td>{r.location}</td>
@@ -302,6 +311,16 @@ export default function RequisitionsPage() {
                         </select>
                       </td>
                     )}
+                    <td>
+                      <button
+                        type="button"
+                        className="btn o"
+                        aria-pressed={r.requisitionId === profilesId}
+                        onClick={() => setProfilesId(r.requisitionId === profilesId ? null : r.requisitionId)}
+                      >
+                        Profiles
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -309,6 +328,10 @@ export default function RequisitionsPage() {
           </div>
         )}
       </section>
+
+      {profilesRequisition && (
+        <ProfilesPanel requisition={profilesRequisition} onClose={() => setProfilesId(null)} />
+      )}
     </>
   );
 }

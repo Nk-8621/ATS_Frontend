@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError } from '../../shared/models/api-error';
 import { jobDescriptionsService } from '../../shared/services/api/job-descriptions.service';
 import type { HireType, JdListItem, JobDescription } from '../../shared/models/common';
 import { Banner } from '../../shared/components/banner/Banner';
+import { Field } from '../../shared/components/field/Field';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import {
@@ -382,34 +383,5 @@ export default function JobDescriptionsPage() {
         </form>
       )}
     </>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  required?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`field${error ? ' has-error' : ''}`}>
-      <label htmlFor={htmlFor}>
-        {label}
-        {required && <span className="er"> *</span>}
-      </label>
-      {children}
-      {error && (
-        <span className="field-error" role="alert">
-          {error}
-        </span>
-      )}
-    </div>
   );
 }
