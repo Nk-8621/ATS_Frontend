@@ -3,6 +3,7 @@ import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Field } from '../../shared/components/field/Field';
 import { Loading } from '../../shared/components/loading/Loading';
+import { Modal } from '../../shared/components/modal/Modal';
 import { ApiError } from '../../shared/models/api-error';
 import type { CandidateProfile, CandidateSource, Requisition } from '../../shared/models/common';
 import { profilesService } from '../../shared/services/api/profiles.service';
@@ -21,7 +22,8 @@ import { validateFile } from '../../shared/validators/validation';
 
 /*
   Requisitions → Profiles: candidates added to one requisition.
-  List, add, edit; attach resume (PDF/DOC/DOCX) and PAN copy (PDF/JPG/PNG), up to 500 KB each.
+  List; "Add new" and "Edit" open the profile form in a centered pop-up.
+  Attach resume (PDF/DOC/DOCX) and PAN copy (PDF/JPG/PNG), up to 500 KB each.
   Resume parsing (auto-fill) is not in this version: the recruiter types the details.
 */
 
@@ -34,6 +36,8 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sources, setSources] = useState<CandidateSource[]>([]);
 
+  const [formOpen, setFormOpen] = useState(false); // the pop-up
+  const [formNotice, setFormNotice] = useState<string | null>(null); // error shown inside the pop-up
   const [editing, setEditing] = useState<CandidateProfile | null>(null); // null = adding a new profile
   const [form, setForm] = useState<ProfileFormValues>(emptyProfileForm);
   const [errors, setErrors] = useState<ProfileFormErrors>({});
@@ -44,7 +48,6 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
   const [highlightId, setHighlightId] = useState<number | null>(null);
 
   const card = useRef<HTMLElement>(null);
-  const formTop = useRef<HTMLHeadingElement>(null);
   const resumeInput = useRef<HTMLInputElement>(null);
   const panInput = useRef<HTMLInputElement>(null);
   const requisitionId = requisition.requisitionId;
@@ -75,6 +78,8 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
   }, []);
 
   function resetForm() {
+    setFormOpen(false);
+    setFormNotice(null);
     setEditing(null);
     setForm(emptyProfileForm);
     setErrors({});
@@ -107,12 +112,18 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
       set(chosen);
     };
 
+  const openAdd = () => {
+    resetForm();
+    setNotice(null);
+    setFormOpen(true);
+  };
+
   const startEdit = (p: CandidateProfile) => {
     resetForm();
     setEditing(p);
     setForm(toProfileForm(p));
     setNotice(null);
-    formTop.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFormOpen(true);
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -120,10 +131,11 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
     const found = validateProfile(form);
     if (Object.keys(found).length) {
       setErrors(found);
-      setNotice({ kind: 'error', text: 'Please fix the highlighted fields.' });
+      setFormNotice('Please fix the highlighted fields.');
       return;
     }
     setSaving(true);
+    setFormNotice(null);
     setNotice(null);
     try {
       const body = toProfileRequest(form);
@@ -157,7 +169,7 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
           ? { kind: 'error', text: `${saved.fullName} saved, but not uploaded: ${failed.join('; ')}` }
           : { kind: 'success', text: `${saved.fullName} ${editing ? 'updated' : `added to ${requisition.reqCode}`}.` },
       );
-      resetForm();
+      resetForm(); // closes the pop-up
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
         const mapped: ProfileFormErrors = {};
@@ -166,7 +178,7 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
         });
         setErrors(mapped);
       }
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setFormNotice(messageOf(err));
     } finally {
       setSaving(false);
     }
@@ -181,9 +193,14 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
         <h2 style={{ margin: 0 }}>
           Profiles · {requisition.reqCode} {requisition.title}
         </h2>
-        <button type="button" className="btn o" onClick={onClose}>
-          Close
-        </button>
+        <div className="row" style={{ margin: 0 }}>
+          <button type="button" className="btn" onClick={openAdd}>
+            + Add new
+          </button>
+          <button type="button" className="btn o" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -202,7 +219,7 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
         </Banner>
       )}
       {!loading && !loadError && profiles.length === 0 && (
-        <EmptyState title="No profiles yet">Add the first candidate for this requisition below.</EmptyState>
+        <EmptyState title="No profiles yet">Click “+ Add new” to add the first candidate for this requisition.</EmptyState>
       )}
 
       {!loading && !loadError && profiles.length > 0 && (
@@ -251,123 +268,133 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
         </div>
       )}
 
-      <form onSubmit={(e) => void onSubmit(e)} noValidate style={{ marginTop: 14 }}>
-        <h2 ref={formTop}>{editing ? `Update profile · ${editing.fullName}` : 'Add profile'}</h2>
-        <div className="form">
-          <Field label="Name" htmlFor="pf-name" error={errors.fullName} required>
-            <input
-              id="pf-name"
-              value={form.fullName}
-              maxLength={PROFILE_LIMITS.fullName}
-              onChange={(e) => setField('fullName', e.target.value)}
-            />
-          </Field>
-          <Field label="Mobile" htmlFor="pf-mobile" error={errors.mobile} required>
-            <input
-              id="pf-mobile"
-              inputMode="tel"
-              value={form.mobile}
-              placeholder="e.g. 98480 12345"
-              onChange={(e) => setField('mobile', e.target.value)}
-            />
-          </Field>
-          <Field label="Email" htmlFor="pf-email" error={errors.email} required>
-            <input
-              id="pf-email"
-              type="email"
-              value={form.email}
-              maxLength={PROFILE_LIMITS.email}
-              onChange={(e) => setField('email', e.target.value)}
-            />
-          </Field>
-          <Field label="Experience (yrs)" htmlFor="pf-exp" error={errors.experienceYrs} required>
-            <input
-              id="pf-exp"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={PROFILE_LIMITS.experienceMax}
-              step={0.5}
-              value={form.experienceYrs}
-              placeholder="0 for a fresher"
-              onChange={(e) => setField('experienceYrs', e.target.value)}
-            />
-          </Field>
-          <Field label="Current CTC (LPA)" htmlFor="pf-ctc" error={errors.ctcLpa} required={ctcRequired}>
-            <input
-              id="pf-ctc"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step={0.1}
-              value={form.ctcLpa}
-              placeholder="e.g. 12"
-              onChange={(e) => setField('ctcLpa', e.target.value)}
-            />
-          </Field>
-          <Field label="Location" htmlFor="pf-loc" error={errors.location}>
-            <input
-              id="pf-loc"
-              value={form.location}
-              maxLength={PROFILE_LIMITS.location}
-              onChange={(e) => setField('location', e.target.value)}
-            />
-          </Field>
-          <Field label="Qualification" htmlFor="pf-qual" error={errors.qualification}>
-            <input
-              id="pf-qual"
-              value={form.qualification}
-              maxLength={PROFILE_LIMITS.qualification}
-              placeholder="e.g. B.Tech"
-              onChange={(e) => setField('qualification', e.target.value)}
-            />
-          </Field>
-          <Field label="Source" htmlFor="pf-src" error={errors.sourceId}>
-            <select id="pf-src" value={form.sourceId} onChange={(e) => setField('sourceId', e.target.value)}>
-              {(sources.length ? sources : [{ sourceId: 1, name: 'Manual upload' }]).map((s) => (
-                <option key={s.sourceId} value={s.sourceId}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Resume (PDF, DOC, DOCX, up to 500 KB)" htmlFor="pf-resume" error={errors.resume}>
-            <input
-              id="pf-resume"
-              ref={resumeInput}
-              type="file"
-              accept={RESUME_EXTENSIONS.join(',')}
-              onChange={onPickFile('resume', RESUME_EXTENSIONS, setResume)}
-            />
-          </Field>
-          <Field label="PAN copy (PDF, JPG, PNG, up to 500 KB)" htmlFor="pf-pan" error={errors.pan}>
-            <input
-              id="pf-pan"
-              ref={panInput}
-              type="file"
-              accept={PAN_EXTENSIONS.join(',')}
-              onChange={onPickFile('pan', PAN_EXTENSIONS, setPan)}
-            />
-          </Field>
-        </div>
+      {formOpen && (
+        <Modal
+          title={editing ? `Update profile · ${editing.fullName}` : `Add profile · ${requisition.reqCode} ${requisition.title}`}
+          onClose={resetForm}
+          closeDisabled={saving}
+        >
+          <form onSubmit={(e) => void onSubmit(e)} noValidate>
+            {formNotice && (
+              <Banner kind="error" onClose={() => setFormNotice(null)}>
+                {formNotice}
+              </Banner>
+            )}
+            <div className="form">
+              <Field label="Name" htmlFor="pf-name" error={errors.fullName} required>
+                <input
+                  id="pf-name"
+                  value={form.fullName}
+                  maxLength={PROFILE_LIMITS.fullName}
+                  onChange={(e) => setField('fullName', e.target.value)}
+                />
+              </Field>
+              <Field label="Mobile" htmlFor="pf-mobile" error={errors.mobile} required>
+                <input
+                  id="pf-mobile"
+                  inputMode="tel"
+                  value={form.mobile}
+                  placeholder="e.g. 98480 12345"
+                  onChange={(e) => setField('mobile', e.target.value)}
+                />
+              </Field>
+              <Field label="Email" htmlFor="pf-email" error={errors.email} required>
+                <input
+                  id="pf-email"
+                  type="email"
+                  value={form.email}
+                  maxLength={PROFILE_LIMITS.email}
+                  onChange={(e) => setField('email', e.target.value)}
+                />
+              </Field>
+              <Field label="Experience (yrs)" htmlFor="pf-exp" error={errors.experienceYrs} required>
+                <input
+                  id="pf-exp"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={PROFILE_LIMITS.experienceMax}
+                  step={0.5}
+                  value={form.experienceYrs}
+                  placeholder="0 for a fresher"
+                  onChange={(e) => setField('experienceYrs', e.target.value)}
+                />
+              </Field>
+              <Field label="Current CTC (LPA)" htmlFor="pf-ctc" error={errors.ctcLpa} required={ctcRequired}>
+                <input
+                  id="pf-ctc"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step={0.1}
+                  value={form.ctcLpa}
+                  placeholder="e.g. 12"
+                  onChange={(e) => setField('ctcLpa', e.target.value)}
+                />
+              </Field>
+              <Field label="Location" htmlFor="pf-loc" error={errors.location}>
+                <input
+                  id="pf-loc"
+                  value={form.location}
+                  maxLength={PROFILE_LIMITS.location}
+                  onChange={(e) => setField('location', e.target.value)}
+                />
+              </Field>
+              <Field label="Qualification" htmlFor="pf-qual" error={errors.qualification}>
+                <input
+                  id="pf-qual"
+                  value={form.qualification}
+                  maxLength={PROFILE_LIMITS.qualification}
+                  placeholder="e.g. B.Tech"
+                  onChange={(e) => setField('qualification', e.target.value)}
+                />
+              </Field>
+              <Field label="Source" htmlFor="pf-src" error={errors.sourceId}>
+                <select id="pf-src" value={form.sourceId} onChange={(e) => setField('sourceId', e.target.value)}>
+                  {(sources.length ? sources : [{ sourceId: 1, name: 'Manual upload' }]).map((s) => (
+                    <option key={s.sourceId} value={s.sourceId}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Resume (PDF, DOC, DOCX, up to 500 KB)" htmlFor="pf-resume" error={errors.resume}>
+                <input
+                  id="pf-resume"
+                  ref={resumeInput}
+                  type="file"
+                  accept={RESUME_EXTENSIONS.join(',')}
+                  onChange={onPickFile('resume', RESUME_EXTENSIONS, setResume)}
+                />
+              </Field>
+              <Field label="PAN copy (PDF, JPG, PNG, up to 500 KB)" htmlFor="pf-pan" error={errors.pan}>
+                <input
+                  id="pf-pan"
+                  ref={panInput}
+                  type="file"
+                  accept={PAN_EXTENSIONS.join(',')}
+                  onChange={onPickFile('pan', PAN_EXTENSIONS, setPan)}
+                />
+              </Field>
+            </div>
 
-        <div className="row">
-          <button type="submit" className="btn" disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to requisition'}
-          </button>
-          {editing && (
-            <button type="button" className="btn o" disabled={saving} onClick={resetForm}>
-              Cancel edit
-            </button>
-          )}
-        </div>
-        <p className="mu">
-          {editing
-            ? `${editing.resume ? `Resume: ${editing.resume.fileName}. ` : ''}${editing.pan ? `PAN: ${editing.pan.fileName}. ` : ''}Choose a new file only to replace it.`
-            : 'A mobile number or email that is already in the ATS is blocked.'}{' '}
-          CTC is required when experience is more than 0.
-        </p>
-      </form>
+            <p className="mu">
+              {editing
+                ? `${editing.resume ? `Resume: ${editing.resume.fileName}. ` : ''}${editing.pan ? `PAN: ${editing.pan.fileName}. ` : ''}Choose a new file only to replace it.`
+                : 'A mobile number or email that is already in the ATS is blocked.'}{' '}
+              CTC is required when experience is more than 0.
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn o" disabled={saving} onClick={resetForm}>
+                Cancel
+              </button>
+              <button type="submit" className="btn" disabled={saving}>
+                {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to requisition'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </section>
   );
 }

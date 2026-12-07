@@ -15,8 +15,8 @@ export function validateNewRequisition(form: NewRequisitionForm, requireRecruite
   const title = form.title.trim();
   const location = form.location.trim();
 
-  if (!title) errors.title = 'Enter the job title.';
-  else if (title.length > REQ_LIMITS.title) errors.title = `Keep the job title under ${REQ_LIMITS.title} characters.`;
+  if (!title) errors.title = 'Enter the role name.';
+  else if (title.length > REQ_LIMITS.title) errors.title = `Keep the role name under ${REQ_LIMITS.title} characters.`;
 
   if (!location) errors.location = 'Enter the location.';
   else if (location.length > REQ_LIMITS.location) errors.location = `Keep the location under ${REQ_LIMITS.location} characters.`;

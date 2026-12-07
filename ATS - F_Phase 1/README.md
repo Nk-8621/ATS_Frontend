@@ -48,8 +48,8 @@ ATS - F_Phase 1/
 
 | Page | Status |
 | --- | --- |
-| Requisitions | Create (job title, location, openings), list, status change, HR Manager reassignment, and **Profiles**: candidates on a requisition (add, edit, resume and PAN upload; duplicate mobile/email blocked). Job posting ticks are not included yet. |
-| Job Descriptions | Complete, using the JD API |
+| Requisitions | List, status change, HR Manager reassignment, **Duration** (start – end date) for closed requisitions, and **Profiles**: candidates on a requisition (Add new / Edit in a centered pop-up, resume and PAN upload; duplicate mobile/email blocked). New requisitions are created from Job Descriptions → Add new. Job posting ticks are not included yet. |
+| Job Descriptions | List with JD status, view/edit, JD file upload, and **+ Add new**: role name, location, openings (+ recruiter for the HR Manager) and the JD in one save, which creates the next REQ ID. |
 | Recruiter Dashboard | UI only; waiting for Sameer's `GET /api/dashboard/recruiter` |
 
 ## Run

@@ -1,4 +1,5 @@
 import { environment } from '../../../environments/environment';
+import { todayIso } from '../../helpers/dates';
 import { apis } from '../../constants/apiCodes';
 import { ApiError } from '../../models/api-error';
 import type { CreateRequisitionRequest, Requisition, RequisitionStatus } from '../../models/common';
@@ -67,6 +68,8 @@ const mock = {
       recruiterUserId: ownerId,
       recruiterName: recruiterName(ownerId),
       createdOn: new Date().toISOString(),
+      startDate: todayIso(),
+      endDate: null,
     };
     mockRequisitions.push(created);
     return { ...created };
@@ -76,6 +79,7 @@ const mock = {
     await mockDelay();
     const r = visible(requisitionId);
     r.status = status;
+    r.endDate = status === 'Closed' ? todayIso() : null; // end date only while Closed
     return { ...r };
   },
 

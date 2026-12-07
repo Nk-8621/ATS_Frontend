@@ -3,7 +3,14 @@
    Changes last until the page is reloaded. */
 import { ApiError } from '../../../models/api-error';
 import { mockDelay } from './mockStore';
-import type { JdFile, JdListItem, JobDescription, SaveJobDescriptionRequest } from '../../../models/common';
+import { requisitionsService } from '../requisitions.service';
+import type {
+  CreateJobDescriptionRequest,
+  JdFile,
+  JdListItem,
+  JobDescription,
+  SaveJobDescriptionRequest,
+} from '../../../models/common';
 
 type Row = JobDescription & { recruiterName: string; openings: number; hasJd: boolean };
 
@@ -79,6 +86,26 @@ export const mockJobDescriptions = {
       hasJd: r.hasJd,
       jdFileName: r.jdFile?.fileName ?? null,
     }));
+  },
+
+  /** "Add new": creates the requisition (sample data) and its JD together. */
+  async create(body: CreateJobDescriptionRequest): Promise<JobDescription> {
+    const { title, location, openings, recruiterUserId, ...jd } = body;
+    const r = await requisitionsService.create({ title, location, openings, recruiterUserId });
+    const row: Row = {
+      requisitionId: r.requisitionId,
+      reqCode: r.reqCode,
+      title: r.title,
+      recruiterName: r.recruiterName,
+      openings: r.openings,
+      ...empty,
+      ...jd,
+      clientName: jd.hireType === 'Client' ? jd.clientName : null,
+      hasJd: true,
+      jdFile: null,
+    };
+    rows.unshift(row);
+    return toDetail(row);
   },
 
   async get(requisitionId: number): Promise<JobDescription> {

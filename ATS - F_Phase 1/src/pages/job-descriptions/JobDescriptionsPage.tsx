@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError } from '../../shared/models/api-error';
 import { jobDescriptionsService } from '../../shared/services/api/job-descriptions.service';
-import type { HireType, JdListItem, JobDescription } from '../../shared/models/common';
+import type { HireType, JdListItem, JobDescription, UserSummary } from '../../shared/models/common';
+import { usersService } from '../../shared/services/api/users.service';
+import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Field } from '../../shared/components/field/Field';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
@@ -15,6 +17,19 @@ import {
   type JdFormErrors,
   type JdFormValues,
 } from '../../shared/validators/validation';
+import {
+  REQ_LIMITS,
+  validateNewRequisition,
+  type NewRequisitionErrors,
+  type NewRequisitionForm,
+} from '../../shared/validators/requisitionValidation';
+
+/*
+  Job Descriptions page (screen S7): list of requisitions with JD status, view/edit a JD, attach the JD file.
+  "+ Add new" creates a new requisition (REQ-10x with the role name) and its JD in one save.
+*/
+
+const emptyReqForm: NewRequisitionForm = { title: '', location: '', openings: '1', recruiterUserId: '' };
 
 const emptyForm: JdFormValues = {
   hireType: 'Internal',
@@ -53,11 +68,18 @@ function fieldErrorsFrom(err: ApiError): JdFormErrors {
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export default function JobDescriptionsPage() {
+  const { user } = useCurrentUser();
+  const isHr = user?.role === 'HR Manager';
+  const [recruiters, setRecruiters] = useState<UserSummary[]>([]);
+
   const [list, setList] = useState<JdListItem[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [isNew, setIsNew] = useState(false); // "Add new": requisition + JD
+  const [reqForm, setReqForm] = useState<NewRequisitionForm>(emptyReqForm);
+  const [reqErrors, setReqErrors] = useState<NewRequisitionErrors>({});
   const [detail, setDetail] = useState<JobDescription | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -87,16 +109,42 @@ export default function JobDescriptionsPage() {
     void loadList();
   }, [loadList]);
 
-  const openRequisition = async (requisitionId: number) => {
-    if (dirty && requisitionId !== selectedId && !window.confirm('You have unsaved changes. Discard them?')) return;
-    setSelectedId(requisitionId);
+  useEffect(() => {
+    if (isHr) usersService.recruiters().then(setRecruiters).catch(() => setRecruiters([]));
+  }, [isHr]);
+
+  const resetEditor = () => {
     setDetail(null);
     setDetailError(null);
     setErrors({});
+    setReqErrors({});
     setNotice(null);
     setFile(null);
     setDirty(false);
     if (fileInput.current) fileInput.current.value = '';
+  };
+
+  const openAddNew = () => {
+    if (dirty && !window.confirm('You have unsaved changes. Discard them?')) return;
+    resetEditor();
+    setSelectedId(null);
+    setIsNew(true);
+    setForm(emptyForm);
+    setReqForm(emptyReqForm);
+    requestAnimationFrame(() => formCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
+  const setReqField = (field: keyof NewRequisitionForm, value: string) => {
+    setReqForm((f) => ({ ...f, [field]: value }));
+    setReqErrors((e) => ({ ...e, [field]: undefined }));
+    setDirty(true);
+  };
+
+  const openRequisition = async (requisitionId: number) => {
+    if (dirty && (isNew || requisitionId !== selectedId) && !window.confirm('You have unsaved changes. Discard them?')) return;
+    resetEditor();
+    setIsNew(false);
+    setSelectedId(requisitionId);
     setDetailLoading(true);
     try {
       const jd = await jobDescriptionsService.get(requisitionId);
@@ -149,17 +197,19 @@ export default function JobDescriptionsPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!detail) return;
+    if (!detail && !isNew) return;
     const found = validateJobDescription(form);
-    if (Object.keys(found).length) {
+    const foundReq = isNew ? validateNewRequisition(reqForm, isHr) : {};
+    if (Object.keys(found).length || Object.keys(foundReq).length) {
       setErrors(found);
+      setReqErrors(foundReq);
       setNotice({ kind: 'error', text: 'Please fix the highlighted fields.' });
       return;
     }
     setSaving(true);
     setNotice(null);
     try {
-      let saved = await jobDescriptionsService.save(detail.requisitionId, {
+      const jdBody = {
         hireType: form.hireType,
         clientName: form.hireType === 'Client' ? toNullable(form.clientName) : null,
         experienceRequired: toNullable(form.experienceRequired),
@@ -168,11 +218,26 @@ export default function JobDescriptionsPage() {
         noticePeriod: toNullable(form.noticePeriod),
         keySkills: toNullable(form.keySkills),
         responsibilities: toNullable(form.responsibilities),
-      });
+      };
+      let saved = isNew
+        ? await jobDescriptionsService.create({
+            ...jdBody,
+            title: reqForm.title.trim(),
+            location: reqForm.location.trim(),
+            openings: Number(reqForm.openings),
+            ...(isHr ? { recruiterUserId: Number(reqForm.recruiterUserId) } : {}),
+          })
+        : await jobDescriptionsService.save(detail!.requisitionId, jdBody);
+      const wasNew = isNew;
+      if (wasNew) {
+        // The requisition exists now: keep editing it like any other.
+        setIsNew(false);
+        setSelectedId(saved.requisitionId);
+      }
       let fileFailed: string | null = null;
       if (file) {
         try {
-          const uploaded = await jobDescriptionsService.uploadFile(detail.requisitionId, file);
+          const uploaded = await jobDescriptionsService.uploadFile(saved.requisitionId, file);
           saved = { ...saved, jdFile: uploaded };
         } catch (uploadErr) {
           fileFailed = messageOf(uploadErr);
@@ -187,11 +252,23 @@ export default function JobDescriptionsPage() {
       setNotice(
         fileFailed
           ? { kind: 'error', text: `JD saved for ${saved.reqCode}, but the file was not uploaded: ${fileFailed}` }
-          : { kind: 'success', text: `JD saved for ${saved.reqCode}.` },
+          : {
+              kind: 'success',
+              text: wasNew
+                ? `${saved.reqCode} ${saved.title} created with its JD. It is now on the Requisitions page.`
+                : `JD saved for ${saved.reqCode}.`,
+            },
       );
       void loadList();
     } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(fieldErrorsFrom(err));
+      if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
+        setErrors(fieldErrorsFrom(err));
+        const req: NewRequisitionErrors = {};
+        (['title', 'location', 'openings', 'recruiterUserId'] as const).forEach((k) => {
+          if (err.fieldErrors[k]?.length) req[k] = err.fieldErrors[k][0];
+        });
+        setReqErrors(req);
+      }
       setNotice({ kind: 'error', text: messageOf(err) });
     } finally {
       setSaving(false);
@@ -204,12 +281,17 @@ export default function JobDescriptionsPage() {
     <>
       <section className="card sc">
         <div className="row spread">
-          <h2>Job descriptions by requisition</h2>
-          {!listLoading && !listError && list.length > 0 && (
-            <span className="mu">
-              {missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}
-            </span>
-          )}
+          <h2 style={{ margin: 0 }}>Job descriptions by requisition</h2>
+          <div className="row" style={{ margin: 0 }}>
+            {!listLoading && !listError && list.length > 0 && (
+              <span className="mu">
+                {missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}
+              </span>
+            )}
+            <button type="button" className="btn" onClick={openAddNew}>
+              + Add new
+            </button>
+          </div>
         </div>
 
         {listLoading && <Loading text="Loading requisitions…" />}
@@ -222,7 +304,7 @@ export default function JobDescriptionsPage() {
           </Banner>
         )}
         {!listLoading && !listError && list.length === 0 && (
-          <EmptyState title="No requisitions yet">Create a requisition first, then add its job description here.</EmptyState>
+          <EmptyState title="No requisitions yet">Click “+ Add new” to create the first requisition with its job description.</EmptyState>
         )}
 
         {!listLoading && !listError && list.length > 0 && (
@@ -263,20 +345,74 @@ export default function JobDescriptionsPage() {
         )}
       </section>
 
-      {selectedId !== null && (
+      {(selectedId !== null || isNew) && (
         <form className="card" ref={formCard} onSubmit={(e) => void onSubmit(e)} noValidate>
           {detailLoading && <Loading text="Loading job description…" />}
           {detailError && <Banner kind="error">{detailError}</Banner>}
 
-          {detail && (
+          {(isNew || detail) && (
             <>
-              <h2>
-                JD · {detail.reqCode} {detail.title}
-              </h2>
+              <h2>{isNew ? 'New requisition and JD' : `JD · ${detail!.reqCode} ${detail!.title}`}</h2>
               {notice && (
                 <Banner kind={notice.kind} onClose={() => setNotice(null)}>
                   {notice.text}
                 </Banner>
+              )}
+
+              {isNew && (
+                <>
+                  <p className="mu" style={{ marginTop: 0 }}>
+                    Saving creates the next REQ ID with this role name on the Requisitions page. Start date is today.
+                  </p>
+                  <div className="form">
+                    <Field label="Role name" htmlFor="jd-role" error={reqErrors.title} required>
+                      <input
+                        id="jd-role"
+                        value={reqForm.title}
+                        maxLength={REQ_LIMITS.title}
+                        placeholder="e.g. SAP ABAP Developer"
+                        onChange={(e) => setReqField('title', e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Location" htmlFor="jd-loc" error={reqErrors.location} required>
+                      <input
+                        id="jd-loc"
+                        value={reqForm.location}
+                        maxLength={REQ_LIMITS.location}
+                        placeholder="e.g. Hyderabad"
+                        onChange={(e) => setReqField('location', e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Openings" htmlFor="jd-open" error={reqErrors.openings} required>
+                      <input
+                        id="jd-open"
+                        type="number"
+                        inputMode="numeric"
+                        min={REQ_LIMITS.openingsMin}
+                        max={REQ_LIMITS.openingsMax}
+                        step={1}
+                        value={reqForm.openings}
+                        onChange={(e) => setReqField('openings', e.target.value)}
+                      />
+                    </Field>
+                    {isHr && (
+                      <Field label="Recruiter" htmlFor="jd-rec" error={reqErrors.recruiterUserId} required>
+                        <select
+                          id="jd-rec"
+                          value={reqForm.recruiterUserId}
+                          onChange={(e) => setReqField('recruiterUserId', e.target.value)}
+                        >
+                          <option value="">Choose…</option>
+                          {recruiters.map((r) => (
+                            <option key={r.userId} value={r.userId}>
+                              {r.fullName}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    )}
+                  </div>
+                </>
               )}
 
               <div className="form">
@@ -368,12 +504,26 @@ export default function JobDescriptionsPage() {
 
               <div className="row" style={{ marginTop: 12 }}>
                 <button type="submit" className="btn" disabled={saving}>
-                  {saving ? 'Saving…' : 'Save JD'}
+                  {saving ? 'Saving…' : isNew ? 'Create requisition' : 'Save JD'}
                 </button>
+                {isNew && (
+                  <button
+                    type="button"
+                    className="btn o"
+                    disabled={saving}
+                    onClick={() => {
+                      if (dirty && !window.confirm('Discard this new requisition?')) return;
+                      resetEditor();
+                      setIsNew(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
                 {dirty && !saving && <span className="mu">Unsaved changes</span>}
               </div>
               <p className="mu">
-                {detail.jdFile
+                {detail?.jdFile
                   ? `Attached file: ${detail.jdFile.fileName}. Choose a new file to replace it.`
                   : 'Attach the JD file if you have one; the text above is what recruiters see.'}{' '}
                 Key skills or responsibilities is required.

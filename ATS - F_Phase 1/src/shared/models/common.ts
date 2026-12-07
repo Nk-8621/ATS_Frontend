@@ -50,6 +50,14 @@ export interface SaveJobDescriptionRequest {
   responsibilities: string | null;
 }
 
+/** POST /api/job-descriptions ("Add new"): creates REQ-10x with this role name and its JD in one save. */
+export interface CreateJobDescriptionRequest extends SaveJobDescriptionRequest {
+  title: string; // role name
+  location: string;
+  openings: number;
+  recruiterUserId?: number; // required for the HR Manager
+}
+
 /* ---------- Profiles (Nandakishore) ---------- */
 
 /** An attached file (resume, PAN copy). */
@@ -159,6 +167,8 @@ export interface Requisition {
   recruiterUserId: number;
   recruiterName: string;
   createdOn: string; // ISO, UTC
+  startDate: string; // "2026-12-07": the day it was created
+  endDate: string | null; // the day it was Closed; null while Open / On hold
 }
 
 /** POST /api/requisitions. recruiterUserId is required for HR Managers; recruiters own what they create. */

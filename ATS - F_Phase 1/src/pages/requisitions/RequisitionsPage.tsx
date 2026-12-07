@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '../../shared/models/api-error';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { usersService } from '../../shared/services/api/users.service';
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus, type UserSummary } from '../../shared/models/common';
@@ -7,21 +7,16 @@ import { useCurrentUser } from '../../shared/services/common/CurrentUserContext'
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
+import { formatDate, formatDuration } from '../../shared/helpers/dates';
 import ProfilesPanel from './ProfilesPanel';
-import {
-  REQ_LIMITS,
-  validateNewRequisition,
-  type NewRequisitionErrors,
-  type NewRequisitionForm,
-} from '../../shared/validators/requisitionValidation';
 
 /*
-  Requisitions page (screen S3). In scope now: create, list, status, HR Manager reassignment,
-  and Profiles (candidates on a requisition, in ProfilesPanel).
+  Requisitions page (screen S3): list, status, HR Manager reassignment, duration of closed
+  requisitions, and Profiles (candidates on a requisition, in ProfilesPanel).
+  New requisitions are created from Job Descriptions → "Add new" (role name + JD in one save).
   Not yet: job posting ticks and the Status tracker sub-view.
 */
 
-const emptyForm: NewRequisitionForm = { title: '', location: '', openings: '1', recruiterUserId: '' };
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export default function RequisitionsPage() {
@@ -34,14 +29,9 @@ export default function RequisitionsPage() {
   const [recruiters, setRecruiters] = useState<UserSummary[]>([]);
   const [filter, setFilter] = useState<string>(''); // HR Manager: recruiter filter
 
-  const [form, setForm] = useState<NewRequisitionForm>(emptyForm);
-  const [errors, setErrors] = useState<NewRequisitionErrors>({});
-  const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const [highlightId, setHighlightId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [profilesId, setProfilesId] = useState<number | null>(null); // requisition whose Profiles are open
-  const titleInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,51 +52,6 @@ export default function RequisitionsPage() {
   useEffect(() => {
     if (isHr) usersService.recruiters().then(setRecruiters).catch(() => setRecruiters([]));
   }, [isHr]);
-
-  const setField = (field: keyof NewRequisitionForm, value: string) => {
-    setForm((f) => ({ ...f, [field]: value }));
-    setErrors((e) => ({ ...e, [field]: undefined }));
-  };
-
-  const onCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    const found = validateNewRequisition(form, isHr);
-    if (Object.keys(found).length) {
-      setErrors(found);
-      return;
-    }
-    setCreating(true);
-    setNotice(null);
-    try {
-      const created = await requisitionsService.create({
-        title: form.title.trim(),
-        location: form.location.trim(),
-        openings: Number(form.openings),
-        ...(isHr ? { recruiterUserId: Number(form.recruiterUserId) } : {}),
-      });
-      const shown = !filter || Number(filter) === created.recruiterUserId;
-      if (shown) setRows((r) => [created, ...r]);
-      setHighlightId(created.requisitionId);
-      setForm({ ...emptyForm, recruiterUserId: form.recruiterUserId });
-      setErrors({});
-      setNotice({
-        kind: 'success',
-        text: `${created.reqCode} created for ${created.recruiterName}${shown ? '.' : ' (hidden by the recruiter filter).'}`,
-      });
-      titleInput.current?.focus();
-    } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
-        const mapped: NewRequisitionErrors = {};
-        Object.entries(err.fieldErrors).forEach(([k, v]) => {
-          mapped[k as keyof NewRequisitionForm] = v[0];
-        });
-        setErrors(mapped);
-      }
-      setNotice({ kind: 'error', text: messageOf(err) });
-    } finally {
-      setCreating(false);
-    }
-  };
 
   const replaceRow = (updated: Requisition) =>
     setRows((r) => r.map((x) => (x.requisitionId === updated.requisitionId ? updated : x)));
@@ -171,75 +116,17 @@ export default function RequisitionsPage() {
       )}
 
       <section className="card">
-        <h2>Requisitions</h2>
+        <div className="row spread">
+          <h2 style={{ margin: 0 }}>Requisitions</h2>
+          <span className="mu">
+            New requisitions are added from <Link to="/job-descriptions">Job Descriptions → Add new</Link>
+          </span>
+        </div>
         {notice && (
           <Banner kind={notice.kind} onClose={() => setNotice(null)}>
             {notice.text}
           </Banner>
         )}
-
-        <form className="create-row" onSubmit={(e) => void onCreate(e)} noValidate>
-          <div className={`field grow${errors.title ? ' has-error' : ''}`}>
-            <label htmlFor="req-title">Job title</label>
-            <input
-              id="req-title"
-              ref={titleInput}
-              value={form.title}
-              maxLength={REQ_LIMITS.title}
-              placeholder="e.g. SAP ABAP Developer"
-              onChange={(e) => setField('title', e.target.value)}
-            />
-            {errors.title && <span className="field-error">{errors.title}</span>}
-          </div>
-          <div className={`field grow${errors.location ? ' has-error' : ''}`}>
-            <label htmlFor="req-location">Location</label>
-            <input
-              id="req-location"
-              value={form.location}
-              maxLength={REQ_LIMITS.location}
-              placeholder="e.g. Hyderabad"
-              onChange={(e) => setField('location', e.target.value)}
-            />
-            {errors.location && <span className="field-error">{errors.location}</span>}
-          </div>
-          <div className={`field openings${errors.openings ? ' has-error' : ''}`}>
-            <label htmlFor="req-openings">Openings</label>
-            <input
-              id="req-openings"
-              type="number"
-              inputMode="numeric"
-              min={REQ_LIMITS.openingsMin}
-              max={REQ_LIMITS.openingsMax}
-              step={1}
-              value={form.openings}
-              onChange={(e) => setField('openings', e.target.value)}
-            />
-            {errors.openings && <span className="field-error">{errors.openings}</span>}
-          </div>
-          {isHr && (
-            <div className={`field${errors.recruiterUserId ? ' has-error' : ''}`}>
-              <label htmlFor="req-recruiter">Recruiter</label>
-              <select
-                id="req-recruiter"
-                value={form.recruiterUserId}
-                onChange={(e) => setField('recruiterUserId', e.target.value)}
-              >
-                <option value="">Choose…</option>
-                {recruiters.map((r) => (
-                  <option key={r.userId} value={r.userId}>
-                    {r.fullName}
-                  </option>
-                ))}
-              </select>
-              {errors.recruiterUserId && <span className="field-error">{errors.recruiterUserId}</span>}
-            </div>
-          )}
-          <div className="field action">
-            <button type="submit" className="btn" disabled={creating}>
-              {creating ? 'Saving…' : '+ New requisition'}
-            </button>
-          </div>
-        </form>
 
         {loading && <Loading text="Loading requisitions…" />}
         {loadError && (
@@ -251,7 +138,9 @@ export default function RequisitionsPage() {
           </Banner>
         )}
         {!loading && !loadError && rows.length === 0 && (
-          <EmptyState title="No requisitions yet">Use the form above to create the first one.</EmptyState>
+          <EmptyState title="No requisitions yet">
+            Create one from <Link to="/job-descriptions">Job Descriptions → Add new</Link>.
+          </EmptyState>
         )}
 
         {!loading && !loadError && rows.length > 0 && (
@@ -260,10 +149,11 @@ export default function RequisitionsPage() {
               <thead>
                 <tr>
                   <th>ID</th>
-                  <th>Job</th>
+                  <th>Role name</th>
                   <th>Location</th>
                   <th className="num">Openings</th>
                   <th>Status</th>
+                  <th>Duration</th>
                   {isHr && <th>Recruiter</th>}
                   <th></th>
                 </tr>
@@ -272,7 +162,7 @@ export default function RequisitionsPage() {
                 {rows.map((r) => (
                   <tr
                     key={r.requisitionId}
-                    className={r.requisitionId === highlightId || r.requisitionId === profilesId ? 'selected' : undefined}
+                    className={r.requisitionId === profilesId ? 'selected' : undefined}
                   >
                     <td>{r.reqCode}</td>
                     <td>{r.title}</td>
@@ -290,6 +180,15 @@ export default function RequisitionsPage() {
                           <option key={s}>{s}</option>
                         ))}
                       </select>
+                    </td>
+                    <td className="nowrap">
+                      {r.status === 'Closed' && r.endDate ? (
+                        formatDuration(r.startDate, r.endDate)
+                      ) : (
+                        <span className="mu" title={`Started ${formatDate(r.startDate)}`}>
+                          –
+                        </span>
+                      )}
                     </td>
                     {isHr && (
                       <td>
