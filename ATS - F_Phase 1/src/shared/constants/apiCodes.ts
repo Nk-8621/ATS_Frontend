@@ -25,6 +25,12 @@ export const apis = {
   profilePan: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/pan`,
   candidateSources: '/candidate-sources',
 
+  // Interview Pipeline (Nandakishore)
+  pipeline: '/pipeline',
+  pipelineStages: '/pipeline-stages',
+  pipelineStage: '/pipeline/stage',
+  pipelineInterview: (applicationId: number, stageId: number) => `/pipeline/${applicationId}/interviews/${stageId}`,
+
   // Recruiter Dashboard (Sameer, T24)
   recruiterDashboard: '/dashboard/recruiter',
 };

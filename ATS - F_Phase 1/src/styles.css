@@ -133,3 +133,7 @@ select.auto { width: auto; }
 .modal-close:disabled { opacity: 0.4; cursor: default; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .nowrap { white-space: nowrap; }
+
+/* Interview rounds in the Interviews pop-up */
+.round { border: 1px solid var(--bd); border-radius: 8px; padding: 10px 14px 12px; margin: 0 0 12px; }
+.round legend { font-weight: 600; padding: 0 6px; }

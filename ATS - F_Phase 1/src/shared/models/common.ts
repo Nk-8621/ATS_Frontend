@@ -103,6 +103,46 @@ export interface CandidateSource {
   name: string;
 }
 
+/* ---------- Interview Pipeline (Nandakishore) ---------- */
+
+/** A stage for the dropdown: GET /api/pipeline-stages */
+export interface PipelineStage {
+  stageId: number;
+  name: string;
+  isInterviewRound: boolean; // Round 1, Round 2, HR Round
+}
+
+/** One interview round of a candidate. */
+export interface InterviewRound {
+  stageId: number; // 4 = Round 1, 5 = Round 2, 6 = HR Round
+  roundName: string;
+  scheduledAt: string; // India local date-time, e.g. "2026-12-10T11:00:00"
+  feedback: string | null;
+}
+
+/** One shortlisted candidate: GET /api/pipeline */
+export interface PipelineItem {
+  applicationId: number;
+  candidateId: number;
+  candidateName: string;
+  mobile: string;
+  email: string;
+  requisitionId: number;
+  reqCode: string;
+  title: string;
+  recruiterUserId: number;
+  recruiterName: string;
+  stageId: number;
+  stageName: string;
+  interviews: InterviewRound[];
+}
+
+/** PUT /api/pipeline/{applicationId}/interviews/{stageId} */
+export interface SaveInterviewRequest {
+  scheduledAt: string; // "2026-12-10T11:00"
+  feedback: string | null;
+}
+
 /* ---------- Recruiter Dashboard (API owned by Sameer, T24) ---------- */
 
 export interface DashboardKpis {

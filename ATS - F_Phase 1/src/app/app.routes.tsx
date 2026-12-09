@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react';
+import AddCandidatePage from '../pages/add-candidate/AddCandidatePage';
+import InterviewPipelinePage from '../pages/interview-pipeline/InterviewPipelinePage';
 import JobDescriptionsPage from '../pages/job-descriptions/JobDescriptionsPage';
 import RecruiterDashboardPage from '../pages/recruiter-dashboard/RecruiterDashboardPage';
 import RequisitionsPage from '../pages/requisitions/RequisitionsPage';
@@ -16,6 +18,8 @@ export interface AppRoute {
 export const appRoutes: AppRoute[] = [
   { path: '/dashboard', label: 'Dashboard', element: <RecruiterDashboardPage /> },
   { path: '/requisitions', label: 'Requisitions', element: <RequisitionsPage /> },
+  { path: '/interview-pipeline', label: 'Interview Pipeline', element: <InterviewPipelinePage /> },
+  { path: '/add-candidate', label: '+ Add Candidate', element: <AddCandidatePage /> },
   { path: '/job-descriptions', label: 'Job Descriptions', element: <JobDescriptionsPage /> },
 ];
 

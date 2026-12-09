@@ -35,3 +35,16 @@ export function todayIso(offsetDays = 0): string {
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** "2026-12-10T11:00:00" (India local) → "10 Dec 2026, 11:00". */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return '–';
+  const date = value.slice(0, 10);
+  const time = value.slice(11, 16);
+  return time ? `${formatDate(date)}, ${time}` : formatDate(date);
+}
+
+/** "2026-12-10T11:00:00" → "2026-12-10T11:00" for an <input type="datetime-local">. */
+export function toDateTimeInput(value: string | null | undefined): string {
+  return value ? value.slice(0, 16) : '';
+}

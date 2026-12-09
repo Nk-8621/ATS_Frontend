@@ -1,0 +1,30 @@
+import { environment } from '../../../environments/environment';
+import { apis } from '../../constants/apiCodes';
+import type { PipelineItem, PipelineStage, SaveInterviewRequest } from '../../models/common';
+import { httpService } from '../http/http.service';
+import { mockPipeline } from './mock/mockPipeline';
+
+/*
+  Interview Pipeline API (Ats.Api - PipelineController)
+  GET   /api/pipeline[?requisitionId=&recruiterUserId=]          -> PipelineItem[] (shortlisted candidates)
+  GET   /api/pipeline-stages                                    -> PipelineStage[]
+  PATCH /api/pipeline/stage                                     <- { applicationIds, stageId } -> PipelineItem[]
+  PUT   /api/pipeline/{applicationId}/interviews/{stageId}      <- SaveInterviewRequest -> PipelineItem
+        (stageId 4 = Round 1, 5 = Round 2, 6 = HR Round)
+*/
+const live = {
+  list: (filters: { requisitionId?: number; recruiterUserId?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (filters.requisitionId) q.set('requisitionId', String(filters.requisitionId));
+    if (filters.recruiterUserId) q.set('recruiterUserId', String(filters.recruiterUserId));
+    const qs = q.toString();
+    return httpService.get<PipelineItem[]>(`${apis.pipeline}${qs ? `?${qs}` : ''}`);
+  },
+  stages: () => httpService.get<PipelineStage[]>(apis.pipelineStages),
+  updateStage: (applicationIds: number[], stageId: number) =>
+    httpService.patch<PipelineItem[]>(apis.pipelineStage, { applicationIds, stageId }),
+  saveInterview: (applicationId: number, stageId: number, body: SaveInterviewRequest) =>
+    httpService.put<PipelineItem>(apis.pipelineInterview(applicationId, stageId), body),
+};
+
+export const pipelineService = environment.useMocks ? mockPipeline : live;
