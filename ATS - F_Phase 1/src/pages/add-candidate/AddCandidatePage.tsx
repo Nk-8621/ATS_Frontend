@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Field } from '../../shared/components/field/Field';
@@ -84,65 +85,77 @@ export default function AddCandidatePage() {
   if (!user) return <Banner kind="error">{userError ?? 'Please sign in.'}</Banner>;
 
   return (
-    <section className="card">
-      <h2>Add candidate</h2>
-      {notice && (
-        <Banner kind={notice.kind} onClose={() => setNotice(null)}>
-          {notice.text}
-        </Banner>
-      )}
+    <>
+      <PageHeader
+        title="Add Candidate"
+        subtitle={
+          <>
+            Signed in as <b>{user.fullName}</b> · adds one candidate to an open requisition
+          </>
+        }
+      />
+      <section className="card">
+        <div className="card-head">
+          <h2>Candidate details</h2>
+        </div>
+        {notice && (
+          <Banner kind={notice.kind} onClose={() => setNotice(null)}>
+            {notice.text}
+          </Banner>
+        )}
 
-      {loading && <Loading text="Loading requisitions…" />}
-      {loadError && (
-        <Banner kind="error">
-          {loadError}{' '}
-          <button type="button" className="link" onClick={() => void load()}>
-            Try again
-          </button>
-        </Banner>
-      )}
-      {!loading && !loadError && requisitions.length === 0 && (
-        <EmptyState title="No open requisitions">
-          Create one from <Link to="/job-descriptions">Job Descriptions → Add new</Link>, then add candidates here.
-        </EmptyState>
-      )}
-
-      {!loading && !loadError && requisitions.length > 0 && (
-        <form onSubmit={(e) => void onSubmit(e)} noValidate>
-          <div className="form">
-            <Field label="Requisition" htmlFor="ac-req" error={requisitionError} required>
-              <select
-                id="ac-req"
-                value={requisitionId}
-                onChange={(e) => {
-                  setRequisitionId(e.target.value);
-                  setRequisitionError(undefined);
-                }}
-              >
-                <option value="">Choose…</option>
-                {requisitions.map((r) => (
-                  <option key={r.requisitionId} value={r.requisitionId}>
-                    {r.reqCode} · {r.title}
-                    {user.role === 'HR Manager' ? ` (${r.recruiterName})` : ''}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-
-          <ProfileFormFields form={form} idPrefix="ac" />
-
-          <div className="row" style={{ marginTop: 12 }}>
-            <button type="submit" className="btn" disabled={saving}>
-              {saving ? 'Saving…' : 'Add to ATS'}
+        {loading && <Loading text="Loading requisitions…" />}
+        {loadError && (
+          <Banner kind="error">
+            {loadError}{' '}
+            <button type="button" className="link" onClick={() => void load()}>
+              Try again
             </button>
-          </div>
-          <p className="mu">
-            A mobile number or email that is already in the ATS is blocked. CTC is required when experience is more than 0.
-            The candidate appears in Requisitions → Profiles and on Screening &amp; Calling.
-          </p>
-        </form>
-      )}
-    </section>
+          </Banner>
+        )}
+        {!loading && !loadError && requisitions.length === 0 && (
+          <EmptyState title="No open requisitions">
+            Create one from <Link to="/job-descriptions">Job Descriptions → Add new</Link>, then add candidates here.
+          </EmptyState>
+        )}
+
+        {!loading && !loadError && requisitions.length > 0 && (
+          <form onSubmit={(e) => void onSubmit(e)} noValidate>
+            <div className="form">
+              <Field label="Requisition" htmlFor="ac-req" error={requisitionError} required>
+                <select
+                  id="ac-req"
+                  value={requisitionId}
+                  onChange={(e) => {
+                    setRequisitionId(e.target.value);
+                    setRequisitionError(undefined);
+                  }}
+                >
+                  <option value="">Choose…</option>
+                  {requisitions.map((r) => (
+                    <option key={r.requisitionId} value={r.requisitionId}>
+                      {r.reqCode} · {r.title}
+                      {user.role === 'HR Manager' ? ` (${r.recruiterName})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <ProfileFormFields form={form} idPrefix="ac" />
+
+            <div className="row" style={{ marginTop: 12 }}>
+              <button type="submit" className="btn" disabled={saving}>
+                {saving ? 'Saving…' : 'Add to ATS'}
+              </button>
+            </div>
+            <p className="mu card-note">
+              A mobile number or email that is already in the ATS is blocked. CTC is required when experience is more than 0.
+              The candidate appears in Requisitions → Profiles and on Screening &amp; Calling.
+            </p>
+          </form>
+        )}
+      </section>
+    </>
   );
 }

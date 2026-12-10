@@ -57,7 +57,22 @@ h2 { font-size: 15px; margin: 0 0 10px; }
 }
 .tabs a.on { color: var(--ac); border-color: var(--ac); font-weight: 600; }
 
-main { padding: 16px 18px; max-width: 1150px; margin: auto; }
+main { padding: 20px 18px 32px; max-width: 1150px; margin: auto; }
+
+/* Same page structure on every screen: page header, then cards. */
+.page-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; font-weight: 650; }
+.page-head p { margin: 2px 0 0; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.filter { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
+.filter label, .filter > span { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.filter select { width: auto; min-width: 170px; }
+.card-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; min-height: 32px; }
+.card-head h2 { margin: 0; }
+.card-head .row { margin: 0; }
+.card-note { margin: 10px 0 0; }
+.pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding-top: 12px; }
+.pager .row { margin: 0; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .card { background: var(--card); border: 1px solid var(--bd); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
@@ -137,3 +152,17 @@ select.auto { width: auto; }
 /* Interview rounds in the Interviews pop-up */
 .round { border: 1px solid var(--bd); border-radius: 8px; padding: 10px 14px 12px; margin: 0 0 12px; }
 .round legend { font-weight: 600; padding: 0 6px; }
+
+/* ATS score (Requisitions → Profiles) */
+.ats-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 120px; }
+.ats-line { display: flex; gap: 6px; align-items: center; }
+.ats-score { font-weight: 700; font-size: 13px; padding: 1px 8px; border-radius: 99px; }
+.ats-good { background: var(--oks); color: var(--ok); }
+.ats-mid { background: #fdf3dc; color: var(--wa); }
+.ats-low { background: var(--ers); color: var(--er); }
+.ats-flag { font-size: 11px; color: var(--wa); border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; }
+.ats-skills { font-size: 12px; color: var(--mu); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ats-small { font-size: 12px; }
+.ats-running { font-size: 12px; color: var(--ac); }
+.ats-btn { padding: 3px 10px; font-size: 12.5px; }
+.file-name { display: inline-block; max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }

@@ -4,6 +4,7 @@ import { jobDescriptionsService } from '../../shared/services/api/job-descriptio
 import type { HireType, JdListItem, JobDescription, UserSummary } from '../../shared/models/common';
 import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Field } from '../../shared/components/field/Field';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
@@ -279,19 +280,27 @@ export default function JobDescriptionsPage() {
 
   return (
     <>
+      <PageHeader
+        title="Job Descriptions"
+        subtitle={
+          <>
+            Signed in as <b>{user?.fullName}</b> · Add new creates the requisition and its job description together
+          </>
+        }
+        actions={
+          <button type="button" className="btn" onClick={openAddNew}>
+            + Add new
+          </button>
+        }
+      />
       <section className="card sc">
-        <div className="row spread">
-          <h2 style={{ margin: 0 }}>Job descriptions by requisition</h2>
-          <div className="row" style={{ margin: 0 }}>
-            {!listLoading && !listError && list.length > 0 && (
-              <span className="mu">
-                {missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}
-              </span>
-            )}
-            <button type="button" className="btn" onClick={openAddNew}>
-              + Add new
-            </button>
-          </div>
+        <div className="card-head">
+          <h2>Job descriptions by requisition</h2>
+          {!listLoading && !listError && list.length > 0 && (
+            <span className="mu">
+              {missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}
+            </span>
+          )}
         </div>
 
         {listLoading && <Loading text="Loading requisitions…" />}

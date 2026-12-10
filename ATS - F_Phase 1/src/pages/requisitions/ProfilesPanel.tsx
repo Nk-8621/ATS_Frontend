@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AtsScoreCell } from '../../shared/components/ats-score/AtsScoreCell';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import { Modal } from '../../shared/components/modal/Modal';
 import { ProfileFormFields } from '../../shared/components/profile-form/ProfileFormFields';
 import { useProfileForm } from '../../shared/components/profile-form/useProfileForm';
-import type { CandidateProfile, Requisition } from '../../shared/models/common';
+import { environment } from '../../environments/environment';
+import type { CandidateProfile, GenerateAtsScoresResponse, Requisition } from '../../shared/models/common';
+import { atsScoresService } from '../../shared/services/api/atsScores.service';
 import { profilesService } from '../../shared/services/api/profiles.service';
 
 /*
@@ -13,7 +16,12 @@ import { profilesService } from '../../shared/services/api/profiles.service';
   List; "Add new" and "Edit" open the profile form in a centered pop-up.
   Attach resume (PDF/DOC/DOCX) and PAN copy (PDF/JPG/PNG), up to 500 KB each.
   Resume parsing (auto-fill) is not in this version: the recruiter types the details.
+  ATS score: "Generate" sends the resume to the Data Science scoring app (only on this click); the list refreshes
+  by itself while a score is being worked out. Tick several candidates to generate them together.
 */
+
+/** How often the list refreshes while a score is being worked out (the scoring app checks every ~2 minutes). */
+const ATS_REFRESH_MS = environment.useMocks ? 2000 : 20000;
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 type Notice = { kind: 'success' | 'error'; text: string } | null;
@@ -30,6 +38,9 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
+
+  const [selected, setSelected] = useState<Set<number>>(new Set()); // applicationIds ticked for "Generate"
+  const [generating, setGenerating] = useState(false);
 
   const card = useRef<HTMLElement>(null);
   const requisitionId = requisition.requisitionId;
@@ -51,9 +62,53 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
     resetForm();
     setNotice(null);
     setHighlightId(null);
+    setSelected(new Set());
     void load();
     card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [load]);
+
+  // While any score is Pending/Processing, refresh the list quietly until it is done.
+  const scoring = profiles.some((p) => p.atsScore?.status === 'Pending' || p.atsScore?.status === 'Processing');
+  useEffect(() => {
+    if (!scoring) return;
+    const timer = window.setInterval(() => {
+      profilesService
+        .list(requisitionId)
+        .then(setProfiles)
+        .catch(() => undefined); // keep showing the last list; the next tick tries again
+    }, ATS_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [scoring, requisitionId]);
+
+  const generate = async (applicationIds: number[], regenerate = false) => {
+    if (regenerate && !window.confirm('This candidate already has an ATS score. Score the resume again?')) return;
+    setGenerating(true);
+    setNotice(null);
+    try {
+      const result = await atsScoresService.generate(applicationIds);
+      setProfiles((list) =>
+        list.map((p) => {
+          const s = result.scores.find((x) => x.applicationId === p.applicationId);
+          return s ? { ...p, atsScore: s } : p;
+        }),
+      );
+      setSelected(new Set());
+      setNotice(generateNotice(result));
+    } catch (err) {
+      setNotice({ kind: 'error', text: messageOf(err) });
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const toggle = (applicationId: number) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(applicationId)) next.delete(applicationId);
+      else next.add(applicationId);
+      return next;
+    });
+  const allSelected = profiles.length > 0 && selected.size === profiles.length;
 
   function resetForm() {
     setFormOpen(false);
@@ -107,11 +162,24 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
 
   return (
     <section className="card" ref={card}>
-      <div className="row spread">
-        <h2 style={{ margin: 0 }}>
+      <div className="card-head">
+        <h2>
           Profiles · {requisition.reqCode} {requisition.title}
         </h2>
-        <div className="row" style={{ margin: 0 }}>
+        <div className="row">
+          <button
+            type="button"
+            className="btn o"
+            disabled={!environment.atsScoring || generating || selected.size === 0}
+            onClick={() => void generate([...selected])}
+            title={
+              environment.atsScoring
+                ? "Send the ticked candidates' resumes for ATS scoring against this JD"
+                : 'ATS scoring is switched on once the Data Science scoring app is ready'
+            }
+          >
+            {generating ? 'Sending…' : `Generate ATS score${selected.size ? ` (${selected.size})` : ''}`}
+          </button>
           <button type="button" className="btn" onClick={openAdd}>
             + Add new
           </button>
@@ -145,9 +213,17 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
           <table>
             <thead>
               <tr>
+                <th style={{ width: 32 }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={allSelected}
+                    onChange={(e) => setSelected(e.target.checked ? new Set(profiles.map((p) => p.applicationId)) : new Set())}
+                  />
+                </th>
                 <th>Name</th>
-                <th>Mobile</th>
-                <th>Email</th>
+                <th>ATS score</th>
+                <th>Contact</th>
                 <th className="num">Exp (yrs)</th>
                 <th>Location</th>
                 <th>Qualification</th>
@@ -164,15 +240,34 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
                   key={p.candidateId}
                   className={p.candidateId === highlightId || p.candidateId === editing?.candidateId ? 'selected' : undefined}
                 >
-                  <td>{p.fullName}</td>
-                  <td>{p.mobile}</td>
-                  <td>{p.email}</td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${p.fullName}`}
+                      checked={selected.has(p.applicationId)}
+                      onChange={() => toggle(p.applicationId)}
+                    />
+                  </td>
+                  <td className="nowrap">{p.fullName}</td>
+                  <td>
+                    <AtsScoreCell
+                      ats={p.atsScore}
+                      hasResume={!!p.resume}
+                      busy={generating}
+                      enabled={environment.atsScoring}
+                      onGenerate={(regenerate) => void generate([p.applicationId], regenerate)}
+                    />
+                  </td>
+                  <td>
+                    {p.mobile}
+                    <div className="mu ats-small">{p.email}</div>
+                  </td>
                   <td className="num">{p.experienceYrs}</td>
                   <td>{p.location ?? '–'}</td>
                   <td>{p.qualification ?? '–'}</td>
                   <td className="num">{p.ctcLpa ?? '–'}</td>
                   <td>{p.sourceName}</td>
-                  <td>{p.resume ? <span className="ok" title={p.resume.fileName}>✔ {p.resume.fileName}</span> : <span className="mu">–</span>}</td>
+                  <td>{p.resume ? <span className="ok file-name" title={p.resume.fileName}>✔ {p.resume.fileName}</span> : <span className="mu">–</span>}</td>
                   <td>{p.pan ? <span className="ok" title={p.pan.fileName}>✔</span> : <span className="mu">–</span>}</td>
                   <td>
                     <button type="button" className="btn o" onClick={() => startEdit(p)}>
@@ -219,4 +314,11 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
       )}
     </section>
   );
+}
+
+/** "2 candidates sent for ATS scoring. Skipped: Divya Nair (Upload a resume first)." */
+function generateNotice(r: GenerateAtsScoresResponse): Notice {
+  const sent = r.queued ? `${r.queued} candidate${r.queued === 1 ? '' : 's'} sent for ATS scoring; the score appears here in a few minutes.` : '';
+  const skipped = r.skipped.length ? `Skipped: ${r.skipped.map((s) => `${s.candidateName} (${s.reason})`).join('; ')}` : '';
+  return { kind: r.queued ? 'success' : 'error', text: [sent, skipped].filter(Boolean).join(' ') };
 }

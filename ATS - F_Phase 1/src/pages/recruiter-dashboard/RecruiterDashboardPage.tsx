@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../shared/models/api-error';
 import { dashboardService } from '../../shared/services/api/dashboard.service';
 import type { FunnelRow, RecruiterDashboard } from '../../shared/models/common';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { KpiTile } from '../../shared/components/kpi-tile/KpiTile';
@@ -63,16 +64,25 @@ export default function RecruiterDashboardPage() {
     void load();
   }, [load]);
 
-  if (loading) return <Loading text="Loading dashboard…" />;
+  if (loading)
+    return (
+      <>
+        <PageHeader title="Dashboard" />
+        <Loading text="Loading dashboard…" />
+      </>
+    );
 
   if (error || !data) {
     return (
-      <Banner kind={error?.notReady ? 'info' : 'error'}>
-        {error?.text ?? 'Could not load the dashboard.'}{' '}
-        <button type="button" className="link" onClick={() => void load()}>
-          Try again
-        </button>
-      </Banner>
+      <>
+        <PageHeader title="Dashboard" />
+        <Banner kind={error?.notReady ? 'info' : 'error'}>
+          {error?.text ?? 'Could not load the dashboard.'}{' '}
+          <button type="button" className="link" onClick={() => void load()}>
+            Try again
+          </button>
+        </Banner>
+      </>
     );
   }
 
@@ -92,7 +102,7 @@ export default function RecruiterDashboardPage() {
 
   return (
     <>
-      <p className="mu">As of {formatDate(data.asOfDate)} · showing your requisitions only</p>
+      <PageHeader title="Dashboard" subtitle={<>As of {formatDate(data.asOfDate)} · showing your requisitions only</>} />
 
       <div className="grid">
         <KpiTile label="Open requisitions" value={kpis.openRequisitions} />
@@ -106,7 +116,9 @@ export default function RecruiterDashboardPage() {
       </div>
 
       <section className="card">
-        <h2>Today’s calling status</h2>
+        <div className="card-head">
+          <h2>Today’s calling status</h2>
+        </div>
         <div className="row">
           <span>
             {kpis.callsToday} of {dailyCallTarget} calls
@@ -117,7 +129,9 @@ export default function RecruiterDashboardPage() {
       </section>
 
       <section className="card sc">
-        <h2>Requisition status: screening to onboarding</h2>
+        <div className="card-head">
+          <h2>Requisition status: screening to onboarding</h2>
+        </div>
         {funnel.length === 0 ? (
           <EmptyState title="No requisition data yet">
             Requisitions assigned to you will appear here with their candidate counts.
@@ -166,7 +180,7 @@ export default function RecruiterDashboardPage() {
                 </tr>
               </tfoot>
             </table>
-            <p className="mu">
+            <p className="mu card-note">
               Counts show how many candidates reached each stage. Filled % = onboarded against openings.
             </p>
           </>

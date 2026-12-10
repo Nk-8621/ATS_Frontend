@@ -4,6 +4,7 @@ import { requisitionsService } from '../../shared/services/api/requisitions.serv
 import { usersService } from '../../shared/services/api/users.service';
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus, type UserSummary } from '../../shared/models/common';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
@@ -95,29 +96,34 @@ export default function RequisitionsPage() {
 
   return (
     <>
-      {isHr ? (
-        <div className="row">
-          <label htmlFor="rec-filter">
-            <b>Recruiter:</b>
-          </label>
-          <select id="rec-filter" className="auto" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">All recruiters</option>
-            {recruiters.map((r) => (
-              <option key={r.userId} value={r.userId}>
-                {r.fullName}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : (
-        <p className="mu">
-          Signed in as <b>{user.fullName}</b> · showing your requisitions only
-        </p>
-      )}
+      <PageHeader
+        title="Requisitions"
+        subtitle={
+          <>
+            Signed in as <b>{user.fullName}</b> ·{' '}
+            {isHr ? (filter ? 'showing one recruiter' : 'showing all recruiters') : 'showing your requisitions only'}
+          </>
+        }
+        actions={
+          isHr && (
+            <div className="filter">
+              <label htmlFor="rec-filter">Recruiter</label>
+              <select id="rec-filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                <option value="">All recruiters</option>
+                {recruiters.map((r) => (
+                  <option key={r.userId} value={r.userId}>
+                    {r.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )
+        }
+      />
 
       <section className="card">
-        <div className="row spread">
-          <h2 style={{ margin: 0 }}>Requisitions</h2>
+        <div className="card-head">
+          <h2>Requisition list</h2>
           <span className="mu">
             New requisitions are added from <Link to="/job-descriptions">Job Descriptions → Add new</Link>
           </span>

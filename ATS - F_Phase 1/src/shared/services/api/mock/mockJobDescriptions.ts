@@ -72,6 +72,13 @@ function toDetail(row: Row): JobDescription {
   return { ...detail, jdFile: detail.jdFile ? { ...detail.jdFile } : null };
 }
 
+/** JD key skills of a requisition, or null when it has no JD (used by the ATS score mock). */
+export function mockJdSkills(requisitionId: number): string[] | null {
+  const row = rows.find((r) => r.requisitionId === requisitionId);
+  if (!row?.hasJd) return null;
+  return (row.keySkills ?? '').split(/[,;\n|]/).map((s) => s.trim()).filter(Boolean);
+}
+
 export const mockJobDescriptions = {
   async list(): Promise<JdListItem[]> {
     await mockDelay();

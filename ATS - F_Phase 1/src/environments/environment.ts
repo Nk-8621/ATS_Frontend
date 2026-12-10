@@ -15,6 +15,12 @@ export const environment = {
    * Development sign-in (X-User-Id header) until username/password login (T08) is built.
    * On by default when running `npm run dev`; never on in a production build unless VITE_DEV_AUTH=true.
    */
+  /**
+   * "Generate ATS score" buttons in Requisitions → Profiles. Off until the Data Science scoring app is live
+   * (VITE_ATS_SCORING=true turns them on). Scores already saved are still shown.
+   */
+  atsScoring: import.meta.env.VITE_ATS_SCORING === 'true',
+
   devAuth:
     import.meta.env.VITE_DEV_AUTH === 'true' ||
     (import.meta.env.VITE_DEV_AUTH === undefined && import.meta.env.DEV),

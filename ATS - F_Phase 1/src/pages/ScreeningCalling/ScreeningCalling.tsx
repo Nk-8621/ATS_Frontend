@@ -5,7 +5,10 @@ import type { UserSummary, Requisition } from '../../shared/models/common';
 import { screeningCallingService } from '../../shared/services/api/screeningCalling.service';
 import { usersService } from '../../shared/services/api/users.service';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
-import '../../styles/ScrenningCalling.css';
+import { Banner } from '../../shared/components/banner/Banner';
+import { EmptyState } from '../../shared/components/empty-state/EmptyState';
+import { Loading } from '../../shared/components/loading/Loading';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 
 const PAGE_SIZE = 10;
 
@@ -238,43 +241,23 @@ const ScreeningCalling = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="screening-message">
-        Loading screening details...
-      </div>
-    );
-  }
-
-  return (
-    <div className="screening-calling-page">
-
-      {error && (
-        <div className="screening-error">
-          {error}
-          <button onClick={() => setError('')}>Close</button>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="screening-success">
-          <span className="screening-success-icon">✓</span>
-          {successMessage}
-        </div>
-      )}
-
-      {/* Recruiter Filter */}
-      <div className="screening-filters">
-        {isHRManager && (
-          <div className="filter-group">
-            <label>Recruiter</label>
-
-            <select
-              value={selectedRecruiterId}
-              onChange={e => handleRecruiterChange(e.target.value)}
-            >
-              <option value="">All Recruiters</option>
-
+  const header = (
+    <PageHeader
+      title="Screening & Calling"
+      subtitle={
+        currentUser && (
+          <>
+            Signed in as <b>{currentUser.fullName}</b> ·{' '}
+            {isHRManager ? (selectedRecruiterId ? 'showing one recruiter' : 'showing all recruiters') : 'showing your candidates only'}
+          </>
+        )
+      }
+      actions={
+        isHRManager && (
+          <div className="filter">
+            <label htmlFor="sc-rec">Recruiter</label>
+            <select id="sc-rec" value={selectedRecruiterId} onChange={e => handleRecruiterChange(e.target.value)}>
+              <option value="">All recruiters</option>
               {recruiters.map(r => (
                 <option key={r.userId} value={r.userId}>
                   {r.fullName}
@@ -282,237 +265,184 @@ const ScreeningCalling = () => {
               ))}
             </select>
           </div>
-        )}
-      </div>
+        )
+      }
+    />
+  );
 
-      {/* Main Container */}
-      <div className="screening-table-container">
+  if (loading) {
+    return (
+      <>
+        {header}
+        <Loading text="Loading screening details…" />
+      </>
+    );
+  }
 
-        <div className="screening-header">
-          <h2>Screening & Calling Tracker</h2>
-        </div>
+  return (
+    <>
+      {header}
 
-        {/* Requisition Filter */}
-        <div className="screening-filters screening-inner-filters">
-          <div className="filter-group">
-            <label>Requisition</label>
-
-            <select
-              value={selectedRequisitionId}
-              onChange={e => handleRequisitionChange(e.target.value)}
-            >
-              <option value="">All Requisitions</option>
-
+      <section className="card">
+        <div className="card-head">
+          <h2>Calling tracker</h2>
+          <div className="filter">
+            <label htmlFor="sc-req">Requisition</label>
+            <select id="sc-req" value={selectedRequisitionId} onChange={e => handleRequisitionChange(e.target.value)}>
+              <option value="">All requisitions</option>
               {requisitions.map(r => (
                 <option key={r.requisitionId} value={r.requisitionId}>
-                  {r.reqCode}
+                  {r.reqCode} · {r.title}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Table */}
-        <table className="screening-table">
-          <thead>
-            <tr>
-              <th>Candidate Name</th>
-              <th>Requisition</th>
-              {isHRManager && <th>Recruiter</th>}
-              <th>Phone</th>
-              <th>Call Status</th>
-              <th>Screening Status</th>
-              <th>Remark</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+        {error && (
+          <Banner kind="error" onClose={() => setError('')}>
+            {error}
+          </Banner>
+        )}
+        {successMessage && (
+          <Banner kind="success" onClose={() => setSuccessMessage('')}>
+            {successMessage}
+          </Banner>
+        )}
 
-          <tbody>
-            {screeningData.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={isHRManager ? 8 : 7}
-                  className="screening-empty"
-                >
-                  No screening records found.
-                </td>
-              </tr>
-            ) : (
-              paginatedData.flatMap(item => [
-                <tr key={`${item.applicationId}-candidate`}>
+        {screeningData.length === 0 ? (
+          <EmptyState title="No candidates to call">Candidates added to your requisitions appear here.</EmptyState>
+        ) : (
+          <div className="sc">
+            <table>
+              <thead>
+                <tr>
+                  <th>Candidate</th>
+                  <th>Requisition</th>
+                  {isHRManager && <th>Recruiter</th>}
+                  <th>Phone</th>
+                  <th>Call status</th>
+                  <th>Screening</th>
+                  <th>Remark</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedData.flatMap(item => [
+                  <tr
+                    key={`${item.applicationId}-candidate`}
+                    className={editingApplicationId === item.applicationId ? 'selected' : undefined}
+                  >
+                    <td>{item.candidateName}</td>
+                    <td>{item.reqCode}</td>
+                    {isHRManager && <td>{item.recruiterName || '–'}</td>}
+                    <td className="nowrap">{item.phone}</td>
+                    <td>{item.callStatus || '–'}</td>
+                    <td>{item.screeningStatus || '–'}</td>
+                    <td>{item.remark || <span className="mu">–</span>}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn o"
+                        onClick={() => handleEdit(item)}
+                        disabled={editingApplicationId !== null && editingApplicationId !== item.applicationId}
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>,
 
-                  {/* 1. Candidate Name */}
-                  <td>{item.candidateName}</td>
-
-                  {/* 2. Requisition */}
-                  <td>{item.reqCode}</td>
-
-                  {/* 3. Recruiter - HR Manager only */}
-                  {isHRManager && (
-                    <td>{item.recruiterName || '-'}</td>
-                  )}
-
-                  {/* 4. Phone */}
-                  <td>{item.phone}</td>
-
-                  {/* 5. Call Status */}
-                  <td>{item.callStatus || '-'}</td>
-
-                  {/* 6. Screening Status */}
-                  <td>{item.screeningStatus || '-'}</td>
-
-                  {/* 7. Remark */}
-                  <td>{item.remark || '-'}</td>
-
-                  {/* 8. Action */}
-                  <td>
-                    <button
-                      className="screening-edit-button"
-                      onClick={() => handleEdit(item)}
-                      disabled={
-                        editingApplicationId !== null &&
-                        editingApplicationId !== item.applicationId
-                      }
-                    >
-                      Edit
-                    </button>
-                  </td>
-                </tr>,
-
-                editingApplicationId === item.applicationId ? (
-                  <tr key={`${item.applicationId}-edit`}>
-                    <td
-                      colSpan={isHRManager ? 8 : 7}
-                      className="screening-edit-cell"
-                    >
-                      <div className="screening-edit-panel">
-
-                        <div className="edit-form-group">
-                          <label>Call Status</label>
-
-                          <select
-                            value={editForm.callStatusId}
-                            onChange={e =>
-                              setEditForm(p => ({
-                                ...p,
-                                callStatusId: e.target.value
-                                  ? Number(e.target.value)
-                                  : ''
-                              }))
-                            }
-                          >
-                            <option value="">Select Call Status</option>
-
-                            {CALL_STATUS_OPTIONS.map(x => (
-                              <option key={x.id} value={x.id}>
-                                {x.name}
-                              </option>
-                            ))}
-                          </select>
+                  editingApplicationId === item.applicationId ? (
+                    <tr key={`${item.applicationId}-edit`} className="selected">
+                      <td colSpan={isHRManager ? 8 : 7}>
+                        <div className="form">
+                          <div className="field">
+                            <label htmlFor="sc-call">Call status</label>
+                            <select
+                              id="sc-call"
+                              value={editForm.callStatusId}
+                              onChange={e =>
+                                setEditForm(p => ({ ...p, callStatusId: e.target.value ? Number(e.target.value) : '' }))
+                              }
+                            >
+                              <option value="">Select call status</option>
+                              {CALL_STATUS_OPTIONS.map(x => (
+                                <option key={x.id} value={x.id}>
+                                  {x.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="sc-screen">Screening</label>
+                            <select
+                              id="sc-screen"
+                              value={editForm.screeningStatusId}
+                              onChange={e =>
+                                setEditForm(p => ({ ...p, screeningStatusId: e.target.value ? Number(e.target.value) : '' }))
+                              }
+                            >
+                              <option value="">Select screening</option>
+                              {SCREENING_STATUS_OPTIONS.map(x => (
+                                <option key={x.id} value={x.id}>
+                                  {x.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="sc-remark">Remark</label>
+                            <input
+                              id="sc-remark"
+                              value={editForm.remark}
+                              maxLength={1000}
+                              placeholder="Add a note"
+                              onChange={e => setEditForm(p => ({ ...p, remark: e.target.value }))}
+                            />
+                          </div>
                         </div>
-
-                        <div className="edit-form-group">
-                          <label>Screening Status</label>
-
-                          <select
-                            value={editForm.screeningStatusId}
-                            onChange={e =>
-                              setEditForm(p => ({
-                                ...p,
-                                screeningStatusId: e.target.value
-                                  ? Number(e.target.value)
-                                  : ''
-                              }))
-                            }
-                          >
-                            <option value="">Select Screening</option>
-
-                            {SCREENING_STATUS_OPTIONS.map(x => (
-                              <option key={x.id} value={x.id}>
-                                {x.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="edit-form-group">
-                          <label>Remarks</label>
-
-                          <input
-                            value={editForm.remark}
-                            maxLength={1000}
-                            placeholder="Add note"
-                            onChange={e =>
-                              setEditForm(p => ({
-                                ...p,
-                                remark: e.target.value
-                              }))
-                            }
-                          />
-                        </div>
-
-                        <div className="screening-edit-actions">
-                          <button
-                            className="screening-save-button"
-                            onClick={() => handleSave(item.applicationId)}
-                            disabled={saving}
-                          >
-                            {saving ? 'Saving...' : 'Save'}
+                        <div className="row" style={{ margin: 0 }}>
+                          <button type="button" className="btn" onClick={() => handleSave(item.applicationId)} disabled={saving}>
+                            {saving ? 'Saving…' : 'Save'}
                           </button>
-
-                          <button
-                            className="screening-cancel-button"
-                            onClick={handleCancel}
-                            disabled={saving}
-                          >
+                          <button type="button" className="btn o" onClick={handleCancel} disabled={saving}>
                             Cancel
                           </button>
                         </div>
+                      </td>
+                    </tr>
+                  ) : [],
+                ])}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-                      </div>
-                    </td>
-                  </tr>
-                ) : []
-              ])
-            )}
-          </tbody>
-        </table>
-
-        {/* Pagination */}
         {screeningData.length > 0 && (
-          <div className="screening-pagination">
-
-            <span className="pagination-info">
-              Showing {totalRecords === 0 ? 0 : startIndex + 1} to {endIndex} of {totalRecords} candidates
+          <div className="pager">
+            <span className="mu">
+              Showing {startIndex + 1}–{endIndex} of {totalRecords} candidates
             </span>
-
-            <div className="pagination-buttons">
-              <button
-                className="pagination-button"
-                onClick={() => setCurrentPage(p => p - 1)}
-                disabled={currentPage === 1}
-              >
+            <div className="row">
+              <button type="button" className="btn o" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>
                 Previous
               </button>
-
-              <span className="pagination-page">
+              <span className="mu">
                 Page {currentPage} of {totalPages}
               </span>
-
               <button
-                className="pagination-button"
+                type="button"
+                className="btn o"
                 onClick={() => setCurrentPage(p => p + 1)}
                 disabled={currentPage >= totalPages}
               >
                 Next
               </button>
             </div>
-
           </div>
         )}
-
-      </div>
-    </div>
+      </section>
+    </>
   );
 };
 

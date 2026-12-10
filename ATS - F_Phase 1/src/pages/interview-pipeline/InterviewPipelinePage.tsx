@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
@@ -111,76 +112,78 @@ export default function InterviewPipelinePage() {
 
   return (
     <>
-      <div className="row">
-        {isHr && (
+      <PageHeader
+        title="Interview Pipeline"
+        subtitle={
           <>
-            <label htmlFor="pl-rec">
-              <b>Recruiter:</b>
-            </label>
-            <select
-              id="pl-rec"
-              className="auto"
-              value={recruiterFilter}
-              onChange={(e) => {
-                setRecruiterFilter(e.target.value);
-                setRequisitionFilter('');
-              }}
-            >
-              <option value="">All recruiters</option>
-              {recruiters.map((r) => (
-                <option key={r.userId} value={r.userId}>
-                  {r.fullName}
+            Signed in as <b>{user.fullName}</b> ·{' '}
+            {isHr ? (recruiterFilter ? 'showing one recruiter' : 'showing all recruiters') : 'showing your candidates only'}
+          </>
+        }
+        actions={
+          <>
+            {isHr && (
+              <div className="filter">
+                <label htmlFor="pl-rec">Recruiter</label>
+                <select
+                  id="pl-rec"
+                  value={recruiterFilter}
+                  onChange={(e) => {
+                    setRecruiterFilter(e.target.value);
+                    setRequisitionFilter('');
+                  }}
+                >
+                  <option value="">All recruiters</option>
+                  {recruiters.map((r) => (
+                    <option key={r.userId} value={r.userId}>
+                      {r.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="filter">
+              <label htmlFor="pl-req">Requisition</label>
+              <select id="pl-req" value={requisitionFilter} onChange={(e) => setRequisitionFilter(e.target.value)}>
+                <option value="">All requisitions</option>
+                {requisitionOptions.map((r) => (
+                  <option key={r.requisitionId} value={r.requisitionId}>
+                    {r.reqCode} · {r.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        }
+      />
+
+      <section className="card">
+        <div className="card-head">
+          <h2>Shortlisted candidates</h2>
+          <div className="filter">
+            <label htmlFor="pl-bulk">Move selected to</label>
+            <select id="pl-bulk" value={bulkStage} onChange={(e) => setBulkStage(e.target.value)}>
+              {stages.map((s) => (
+                <option key={s.stageId} value={s.stageId}>
+                  {s.name}
                 </option>
               ))}
             </select>
-          </>
-        )}
-        <label htmlFor="pl-req">
-          <b>Requisition:</b>
-        </label>
-        <select id="pl-req" className="auto" value={requisitionFilter} onChange={(e) => setRequisitionFilter(e.target.value)}>
-          <option value="">All requisitions</option>
-          {requisitionOptions.map((r) => (
-            <option key={r.requisitionId} value={r.requisitionId}>
-              {r.reqCode} · {r.title}
-            </option>
-          ))}
-        </select>
-        {!isHr && (
-          <span className="mu">
-            Signed in as <b>{user.fullName}</b> · showing your candidates only
-          </span>
-        )}
-      </div>
-
-      <section className="card">
-        <h2>Interview Pipeline</h2>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || selected.size === 0}
+              onClick={() => void changeStage([...selected], Number(bulkStage))}
+            >
+              Apply to selected{selected.size ? ` (${selected.size})` : ''}
+            </button>
+          </div>
+        </div>
         {notice && (
           <Banner kind={notice.kind} onClose={() => setNotice(null)}>
             {notice.text}
           </Banner>
         )}
-
-        <div className="row">
-          <label htmlFor="pl-bulk">
-            <b>Move selected to:</b>
-          </label>
-          <select id="pl-bulk" className="auto" value={bulkStage} onChange={(e) => setBulkStage(e.target.value)}>
-            {stages.map((s) => (
-              <option key={s.stageId} value={s.stageId}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || selected.size === 0}
-            onClick={() => void changeStage([...selected], Number(bulkStage))}
-          >
-            Apply to selected{selected.size ? ` (${selected.size})` : ''}
-          </button>
-        </div>
 
         {loading && <Loading text="Loading pipeline…" />}
         {loadError && (

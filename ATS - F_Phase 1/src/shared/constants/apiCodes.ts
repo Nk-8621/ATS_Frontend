@@ -23,6 +23,9 @@ export const apis = {
   profile: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}`,
   profileResume: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/resume`,
   profilePan: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/pan`,
+
+  // ATS score (Nandakishore)
+  atsScoresGenerate: '/ats-scores/generate',
   candidateSources: '/candidate-sources',
 
   // Interview Pipeline (Nandakishore)

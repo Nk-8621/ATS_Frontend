@@ -1,7 +1,8 @@
 /* In-memory stand-in for the Profiles API, used only when VITE_USE_MOCKS=true.
    Same rules as the API (scope, duplicate mobile/email). Changes last until the page is reloaded. */
 import { ApiError } from '../../../models/api-error';
-import type { CandidateProfile, CandidateSource, DocumentFile, SaveProfileRequest } from '../../../models/common';
+import type { AtsScore, CandidateProfile, CandidateSource, DocumentFile, GenerateAtsScoresResponse, SaveProfileRequest } from '../../../models/common';
+import { mockJdSkills } from './mockJobDescriptions';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
 
@@ -85,7 +86,7 @@ export const mockProfiles = {
     return profiles
       .filter((p) => p.requisitionId === requisitionId)
       .sort((a, b) => b.applicationId - a.applicationId)
-      .map((p) => ({ ...p }));
+      .map((p) => ({ ...p, atsScore: scoreOf(p) }));
   },
 
   async sources(): Promise<CandidateSource[]> {
@@ -127,5 +128,66 @@ export const mockProfiles = {
     const p = find(requisitionId, candidateId);
     p.pan = { documentId: nextDocId++, fileName: file.name };
     return { ...p.pan };
+  },
+};
+
+/* ---------- ATS score (stand-in for the Data Science scoring app) ----------
+   Pending for ~3 s, Processing for ~4 s, then Done with a score worked out from the JD skills.
+   A resume named with "bad" fails, to show the Failed state. */
+type MockRequest = { applicationId: number; requestedAt: number; resumeId: number; failed: boolean };
+const requests: MockRequest[] = [];
+const lastDone = new Map<number, { score: number; skills: string[]; at: number; resumeId: number }>();
+
+function scoreOf(p: CandidateProfile): AtsScore | null {
+  const mine = requests.filter((x) => x.applicationId === p.applicationId);
+  const r = mine[mine.length - 1];
+  if (!r) return null;
+  const age = Date.now() - r.requestedAt;
+  let status: AtsScore['status'] = age < 3000 ? 'Pending' : age < 7000 ? 'Processing' : r.failed ? 'Failed' : 'Done';
+  if (status === 'Done' && lastDone.get(p.applicationId)?.at !== r.requestedAt) {
+    const skills = mockJdSkills(p.requisitionId) ?? [];
+    const matched = skills.filter((_, i) => (p.candidateId + i) % 3 !== 0);
+    const score = skills.length ? Math.round((40 + (55 * matched.length) / skills.length + (p.candidateId % 5)) * 10) / 10 : 50;
+    lastDone.set(p.applicationId, { score: Math.min(score, 100), skills: matched, at: r.requestedAt, resumeId: r.resumeId });
+  }
+  const done = lastDone.get(p.applicationId);
+  return {
+    applicationId: p.applicationId,
+    status,
+    requestedOn: new Date(r.requestedAt).toISOString(),
+    failReason: status === 'Failed' ? 'Resume file could not be read.' : null,
+    score: done?.score ?? null,
+    matchedSkills: done?.skills ?? [],
+    scoredOn: done ? new Date(done.at + 7000).toISOString() : null,
+    isOutdated: !!done && done.resumeId !== p.resume?.documentId,
+  };
+}
+
+export const mockAtsScores = {
+  async generate(applicationIds: number[]): Promise<GenerateAtsScoresResponse> {
+    await mockDelay();
+    const result: GenerateAtsScoresResponse = { queued: 0, skipped: [], scores: [] };
+    for (const id of applicationIds) {
+      const p = profiles.find((x) => x.applicationId === id);
+      if (!p) throw new ApiError(404, 'One or more candidates were not found.');
+      visibleRequisition(p.requisitionId);
+      const open = scoreOf(p);
+      const reason =
+        open && (open.status === 'Pending' || open.status === 'Processing') ? 'A score is already being generated.'
+        : !p.resume ? 'Upload a resume first.'
+        : !mockJdSkills(p.requisitionId) ? 'Add a JD to the requisition first.'
+        : null;
+      if (reason) {
+        result.skipped.push({ applicationId: id, candidateName: p.fullName, reason });
+        continue;
+      }
+      requests.push({ applicationId: id, requestedAt: Date.now(), resumeId: p.resume!.documentId, failed: /bad/i.test(p.resume!.fileName) });
+      result.queued++;
+    }
+    result.scores = applicationIds
+      .map((id) => profiles.find((x) => x.applicationId === id))
+      .map((p) => (p ? scoreOf(p) : null))
+      .filter((s): s is AtsScore => !!s);
+    return result;
   },
 };

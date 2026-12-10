@@ -83,6 +83,33 @@ export interface CandidateProfile {
   resume: DocumentFile | null;
   pan: DocumentFile | null;
   createdOn: string; // ISO, UTC
+  /** Latest ATS score state; null if never requested. */
+  atsScore?: AtsScore | null;
+}
+
+/* ---------- ATS score (Nandakishore) ---------- */
+
+export type AtsScoreStatus = 'Pending' | 'Processing' | 'Done' | 'Failed';
+
+/** ATS score of a candidate against the requisition's JD (worked out by the Data Science scoring app). */
+export interface AtsScore {
+  applicationId: number;
+  /** Latest request. */
+  status: AtsScoreStatus;
+  requestedOn: string; // ISO, UTC
+  failReason: string | null;
+  /** From the latest completed request (kept while a re-score runs). Null if never scored. */
+  score: number | null;
+  matchedSkills: string[];
+  scoredOn: string | null; // ISO, UTC
+  /** The resume or JD changed after this score was made. */
+  isOutdated: boolean;
+}
+
+export interface GenerateAtsScoresResponse {
+  queued: number;
+  skipped: { applicationId: number; candidateName: string; reason: string }[];
+  scores: AtsScore[];
 }
 
 /** Body of POST /profiles (add) and PUT /profiles/{candidateId} (edit). */
