@@ -33,4 +33,6 @@ export const apis = {
 
   // Recruiter Dashboard (Sameer, T24)
   recruiterDashboard: '/dashboard/recruiter',
+
+  screeningCalling:'/SCreenCalling',
 };

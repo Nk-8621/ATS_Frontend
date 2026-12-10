@@ -1,0 +1,27 @@
+
+export interface ScreeningResponse {
+    applicationId: number;
+    candidateId: number;
+    candidateName: string;
+    phone: string;
+    requisitionId: number;
+    reqCode: string;
+    recruiterName: string | null;
+    recruiterUserId: number | null;
+    callStatus: string;
+    screeningStatus: string;
+    remark: string | null;
+}
+
+export interface UpdateScreeningRequest {
+    applicationId: number;
+    callStatusId: number;
+    screeningStatusId: number;
+    remark: string | null;
+}
+
+export interface EditForm {
+  callStatusId: number | '';
+  screeningStatusId: number | '';
+  remark: string;
+}
