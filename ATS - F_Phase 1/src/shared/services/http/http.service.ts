@@ -60,6 +60,42 @@ function safeJson(text: string): unknown {
   }
 }
 
+/** A downloaded file and the name the server gave it (Content-Disposition). */
+export interface FileContent {
+  blob: Blob;
+  fileName: string | null;
+}
+
+/** GET a file (resume, PAN copy) with the sign-in headers, so it can be shown inside the app. */
+async function getFile(path: string): Promise<FileContent> {
+  let response: Response;
+  try {
+    response = await fetch(`${environment.apiBaseUrl}${path}`, { headers: apiInterceptor.addAuthHeaders({ Accept: '*/*' }) });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+  }
+  if (!response.ok) {
+    const text = await response.text();
+    throw apiInterceptor.toApiError(response.status, text ? safeJson(text) : undefined);
+  }
+  return { blob: await response.blob(), fileName: fileNameOf(response.headers.get('Content-Disposition')) };
+}
+
+/** inline; filename="a.pdf"; filename*=UTF-8''a.pdf  ->  a.pdf */
+export function fileNameOf(disposition: string | null): string | null {
+  if (!disposition) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      /* fall through to the plain name */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition);
+  return plain ? plain[1].trim() : null;
+}
+
 function sendJson<T>(method: 'PUT' | 'POST' | 'PATCH', path: string, body: unknown) {
   return request<T>(path, {
     method,
@@ -70,6 +106,7 @@ function sendJson<T>(method: 'PUT' | 'POST' | 'PATCH', path: string, body: unkno
 
 export const httpService = {
   get: <T>(path: string) => request<T>(path),
+  getFile,
   put: <T>(path: string, body: unknown) => sendJson<T>('PUT', path, body),
   post: <T>(path: string, body: unknown) => sendJson<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => sendJson<T>('PATCH', path, body),

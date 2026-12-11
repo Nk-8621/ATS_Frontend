@@ -10,19 +10,26 @@ export function Modal({
   onClose,
   children,
   closeDisabled = false,
+  size = 'md',
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** True while saving, so the pop-up is not closed mid-save. */
   closeDisabled?: boolean;
+  /** md = forms (880px); lg = documents (1100px, nearly full height). */
+  size?: 'md' | 'lg';
 }) {
   const titleId = useId();
   const dialog = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !closeDisabled) onClose();
+      if (e.key !== 'Escape' || closeDisabled) return;
+      // Only the top pop-up closes when two are open (profile, then its resume).
+      const all = document.querySelectorAll('.modal-backdrop');
+      if (all[all.length - 1] === backdrop.current) onClose();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -39,8 +46,8 @@ export function Modal({
   }, []);
 
   return createPortal(
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialog}>
+    <div className="modal-backdrop" ref={backdrop}>
+      <div className={`modal${size === 'lg' ? ' modal-lg' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialog}>
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal-close" aria-label="Close" disabled={closeDisabled} onClick={onClose}>

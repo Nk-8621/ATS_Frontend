@@ -91,7 +91,8 @@ tr.selected td { background: var(--acs); }
 input, select, textarea {
   background: var(--card); border: 1px solid var(--bd); border-radius: 6px; padding: 6px 8px; width: 100%;
 }
-input:disabled { opacity: 0.6; }
+input:disabled, textarea:disabled { opacity: 0.6; }
+textarea:disabled { cursor: not-allowed; background: var(--bg); }
 textarea { resize: vertical; }
 
 .btn { background: var(--ac); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
@@ -181,3 +182,33 @@ select.auto { width: auto; }
 .kpi-zero b { color: var(--mu); }
 .stage-tiles { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
 .stage-tiles .kpi b { font-size: 20px; }
+
+/* Icon buttons (view / edit) in table rows */
+.row-icons { display: flex; gap: 6px; }
+.icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 1px solid var(--bd); border-radius: 6px; background: var(--card); color: var(--ac); cursor: pointer; }
+.icon-btn:hover:not(:disabled) { border-color: var(--ac); background: var(--acs); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+.icon-text { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+/* Profile view pop-up */
+.profile-view { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin: 0; }
+.profile-view div { display: grid; grid-template-columns: 130px 1fr; padding: 8px 0; border-bottom: 1px solid var(--bd); }
+.profile-view dt { color: var(--mu); }
+.profile-view dd { margin: 0; overflow-wrap: anywhere; }
+.profile-skills { margin: 10px 0 0; }
+.profile-docs-title { margin: 18px 0 6px; font-size: 15px; }
+.doc-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bd); }
+.doc-row .doc-label { width: 130px; color: var(--mu); flex: none; }
+.doc-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Document viewer */
+.modal.modal-lg { width: min(1100px, 100%); height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.modal.modal-lg .modal-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.doc-bar { display: flex; align-items: center; gap: 12px; }
+.doc-frame { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--bd); border-radius: 8px; }
+.doc-image { flex: 1; overflow: auto; text-align: center; background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; padding: 12px; }
+.doc-image img { max-width: 100%; height: auto; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15); }
+.doc-none { flex: 1; display: grid; place-content: center; gap: 12px; text-align: center; }
+
+/* Stage dropdowns keep one width even when some options say "(HR Manager only)" */
+.stage-select { width: 190px; }

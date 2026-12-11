@@ -1,10 +1,12 @@
 /* In-memory stand-in for the Interview Pipeline API, used only when VITE_USE_MOCKS=true.
-   Same rules as the API (scope, any stage allowed, one interview per round). Lost on page reload. */
+   Same rules as the API (scope, forward-only stages for recruiters, one interview per round). Lost on page reload. */
+import { isFutureDateTime } from '../../../helpers/dates';
 import { todayIso } from '../../../helpers/dates';
 import { ApiError } from '../../../models/api-error';
 import type { InterviewRound, PipelineItem, PipelineStage, SaveInterviewRequest } from '../../../models/common';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
+import { MOVE_BACK_HR_ONLY } from '../../../helpers/stageRules';
 
 export const mockStages: PipelineStage[] = [
   'Shortlisted', 'Schedule Interview', 'Interview Scheduled', 'Round 1', 'Round 2',
@@ -75,6 +77,8 @@ export const mockPipeline = {
     const mine = visible();
     const chosen = applicationIds.map((id) => mine.find((i) => i.applicationId === id));
     if (chosen.some((c) => !c)) throw new ApiError(404, 'One or more selected candidates were not found in your pipeline.');
+    if (mockCurrentUser().role !== 'HR Manager' && chosen.some((c) => stageId < c!.stageId))
+      throw new ApiError(400, `${MOVE_BACK_HR_ONLY} Not moved: ${chosen.filter((c) => stageId < c!.stageId).map((c) => c!.candidateName).join(', ')}.`);
     chosen.forEach((c) => {
       c!.stageId = stageId;
       c!.stageName = stageName(stageId);
@@ -86,6 +90,8 @@ export const mockPipeline = {
     await mockDelay();
     const c = visible().find((i) => i.applicationId === applicationId);
     if (!c) throw new ApiError(404, 'The candidate was not found in your pipeline.');
+    if (body.feedback && isFutureDateTime(body.scheduledAt))
+      throw new ApiError(400, 'Please correct the highlighted fields.', { feedback: ['Feedback can be added only after the interview time. Clear the feedback or correct the date.'] });
     const round: InterviewRound = { stageId, roundName: stageName(stageId), scheduledAt: `${body.scheduledAt.slice(0, 16)}:00`, feedback: body.feedback };
     c.interviews = [...c.interviews.filter((x) => x.stageId !== stageId), round].sort((a, b) => a.stageId - b.stageId);
     return copy(c);

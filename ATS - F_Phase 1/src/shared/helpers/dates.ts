@@ -44,6 +44,14 @@ export function formatDateTime(value: string | null | undefined): string {
   return time ? `${formatDate(date)}, ${time}` : formatDate(date);
 }
 
+/** True if a "yyyy-MM-ddTHH:mm" time (India local, as in the date-time box) is still in the future. */
+export function isFutureDateTime(value: string, now: Date = new Date()): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m) return false;
+  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return at.getTime() > now.getTime();
+}
+
 /** "2026-12-10T11:00:00" → "2026-12-10T11:00" for an <input type="datetime-local">. */
 export function toDateTimeInput(value: string | null | undefined): string {
   return value ? value.slice(0, 16) : '';

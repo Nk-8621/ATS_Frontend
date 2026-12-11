@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Field } from '../../shared/components/field/Field';
 import { Modal } from '../../shared/components/modal/Modal';
-import { formatDateTime, toDateTimeInput } from '../../shared/helpers/dates';
+import { formatDateTime, isFutureDateTime, toDateTimeInput } from '../../shared/helpers/dates';
 import { ApiError } from '../../shared/models/api-error';
 import type { PipelineItem, PipelineStage } from '../../shared/models/common';
 import { pipelineService } from '../../shared/services/api/pipeline.service';
@@ -16,7 +16,9 @@ const ROUNDS = [
 const FEEDBACK_MAX = 2000;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
-type RoundForm = { scheduledAt: string; feedback: string; error?: string; saving?: boolean };
+type RoundForm = { scheduledAt: string; feedback: string; error?: string; feedbackError?: string; saving?: boolean };
+
+const FEEDBACK_LATER = 'Feedback can be added only after the interview time.';
 
 /** Pop-up with the date/time and feedback of each interview round; each round is saved on its own. */
 export default function InterviewsModal({
@@ -51,10 +53,14 @@ export default function InterviewsModal({
       return;
     }
     if (f.feedback.trim().length > FEEDBACK_MAX) {
-      update(stageId, { error: `Keep the feedback under ${FEEDBACK_MAX} characters.` });
+      update(stageId, { feedbackError: `Keep the feedback under ${FEEDBACK_MAX} characters.` });
       return;
     }
-    update(stageId, { saving: true, error: undefined });
+    if (f.feedback.trim() && isFutureDateTime(f.scheduledAt)) {
+      update(stageId, { feedbackError: `${FEEDBACK_LATER} Clear the feedback or correct the date.` });
+      return;
+    }
+    update(stageId, { saving: true, error: undefined, feedbackError: undefined });
     setNotice(null);
     try {
       const updated = await pipelineService.saveInterview(item.applicationId, stageId, {
@@ -65,9 +71,9 @@ export default function InterviewsModal({
       setNotice({ kind: 'success', text: `${name} saved for ${item.candidateName}.` });
       update(stageId, { saving: false });
     } catch (err) {
-      const fieldError =
-        err instanceof ApiError ? (err.fieldErrors.scheduledAt?.[0] ?? err.fieldErrors.feedback?.[0]) : undefined;
-      update(stageId, { saving: false, error: fieldError ?? messageOf(err) });
+      const fields = err instanceof ApiError ? err.fieldErrors : {};
+      if (fields.feedback?.[0] && !fields.scheduledAt?.[0]) update(stageId, { saving: false, feedbackError: fields.feedback[0] });
+      else update(stageId, { saving: false, error: fields.scheduledAt?.[0] ?? messageOf(err) });
     }
   };
 
@@ -87,6 +93,9 @@ export default function InterviewsModal({
       {ROUNDS.map((r) => {
         const f = forms[r.stageId];
         const saved = item.interviews.find((i) => i.stageId === r.stageId);
+        // Feedback opens once the interview time has passed (existing feedback stays editable so it can be cleared).
+        const notYet = !f.scheduledAt || isFutureDateTime(f.scheduledAt);
+        const feedbackLocked = notYet && !f.feedback;
         return (
           <fieldset key={r.stageId} className="round">
             <legend>
@@ -103,14 +112,20 @@ export default function InterviewsModal({
                 />
               </Field>
             </div>
-            <Field label="Feedback" htmlFor={`iv-fb-${r.stageId}`}>
+            <Field
+              label="Feedback"
+              htmlFor={`iv-fb-${r.stageId}`}
+              error={f.feedbackError}
+              hint={notYet && !f.feedbackError ? (f.scheduledAt ? `${FEEDBACK_LATER} (${formatDateTime(f.scheduledAt)})` : 'Set the interview date first.') : undefined}
+            >
               <textarea
                 id={`iv-fb-${r.stageId}`}
                 rows={2}
                 maxLength={FEEDBACK_MAX}
                 value={f.feedback}
-                placeholder="Interviewer's feedback (optional)"
-                onChange={(e) => update(r.stageId, { feedback: e.target.value })}
+                disabled={feedbackLocked}
+                placeholder={feedbackLocked ? 'Available after the interview' : "Interviewer's feedback (optional)"}
+                onChange={(e) => update(r.stageId, { feedback: e.target.value, feedbackError: undefined })}
               />
             </Field>
             <div className="row" style={{ marginTop: 8 }}>

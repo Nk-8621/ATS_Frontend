@@ -7,6 +7,7 @@ import { usersService } from '../../shared/services/api/users.service';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
+import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
@@ -324,11 +325,13 @@ const ScreeningCalling = () => {
                     <td>
                       <button
                         type="button"
-                        className="btn o"
+                        className="icon-btn"
+                        title="Edit call status, screening and remark"
+                        aria-label={`Edit ${item.candidateName}`}
                         onClick={() => handleEdit(item)}
                         disabled={editingApplicationId !== null && editingApplicationId !== item.applicationId}
                       >
-                        Edit
+                        <Icon name="pencil" />
                       </button>
                     </td>
                   </tr>,

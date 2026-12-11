@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AtsScoreCell } from '../../shared/components/ats-score/AtsScoreCell';
 import { Banner } from '../../shared/components/banner/Banner';
+import { DocumentViewer } from '../../shared/components/document-viewer/DocumentViewer';
+import { Icon } from '../../shared/components/icon/Icon';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import { Modal } from '../../shared/components/modal/Modal';
@@ -10,6 +12,7 @@ import { environment } from '../../environments/environment';
 import type { CandidateProfile, GenerateAtsScoresResponse, Requisition } from '../../shared/models/common';
 import { atsScoresService } from '../../shared/services/api/atsScores.service';
 import { profilesService } from '../../shared/services/api/profiles.service';
+import { ProfileViewModal, type DocKind } from './ProfileViewModal';
 
 /*
   Requisitions → Profiles: candidates added to one requisition.
@@ -48,6 +51,11 @@ export default function ProfilesPanel({
   const [highlightId, setHighlightId] = useState<number | null>(null);
 
   const [selected, setSelected] = useState<Set<number>>(new Set()); // applicationIds ticked for "Generate"
+  const [viewing, setViewing] = useState<CandidateProfile | null>(null); // profile shown read-only
+  const [viewingDoc, setViewingDoc] = useState<{ profile: CandidateProfile; kind: DocKind } | null>(null);
+  const docCandidateId = viewingDoc?.profile.candidateId ?? 0;
+  const loadResume = useCallback(() => profilesService.getResume(requisition.requisitionId, docCandidateId), [requisition.requisitionId, docCandidateId]);
+  const loadPan = useCallback(() => profilesService.getPan(requisition.requisitionId, docCandidateId), [requisition.requisitionId, docCandidateId]);
   const [generating, setGenerating] = useState(false);
 
   const card = useRef<HTMLElement>(null);
@@ -231,15 +239,13 @@ export default function ProfilesPanel({
                   />
                 </th>
                 <th>Name</th>
-                <th>ATS score</th>
                 <th>Contact</th>
                 <th className="num">Exp (yrs)</th>
                 <th>Location</th>
                 <th>Qualification</th>
                 <th className="num">CTC (LPA)</th>
                 <th>Source</th>
-                <th>Resume</th>
-                <th>PAN</th>
+                <th>ATS score</th>
                 <th></th>
               </tr>
             </thead>
@@ -259,6 +265,15 @@ export default function ProfilesPanel({
                   </td>
                   <td className="nowrap">{p.fullName}</td>
                   <td>
+                    {p.mobile}
+                    <div className="mu ats-small">{p.email}</div>
+                  </td>
+                  <td className="num">{p.experienceYrs}</td>
+                  <td>{p.location ?? '–'}</td>
+                  <td>{p.qualification ?? '–'}</td>
+                  <td className="num">{p.ctcLpa ?? '–'}</td>
+                  <td>{p.sourceName}</td>
+                  <td>
                     <AtsScoreCell
                       ats={p.atsScore}
                       hasResume={!!p.resume}
@@ -268,26 +283,43 @@ export default function ProfilesPanel({
                     />
                   </td>
                   <td>
-                    {p.mobile}
-                    <div className="mu ats-small">{p.email}</div>
-                  </td>
-                  <td className="num">{p.experienceYrs}</td>
-                  <td>{p.location ?? '–'}</td>
-                  <td>{p.qualification ?? '–'}</td>
-                  <td className="num">{p.ctcLpa ?? '–'}</td>
-                  <td>{p.sourceName}</td>
-                  <td>{p.resume ? <span className="ok file-name" title={p.resume.fileName}>✔ {p.resume.fileName}</span> : <span className="mu">–</span>}</td>
-                  <td>{p.pan ? <span className="ok" title={p.pan.fileName}>✔</span> : <span className="mu">–</span>}</td>
-                  <td>
-                    <button type="button" className="btn o" onClick={() => startEdit(p)}>
-                      Edit
-                    </button>
+                    <div className="row-icons">
+                      <button type="button" className="icon-btn" title="View profile" aria-label={`View profile of ${p.fullName}`} onClick={() => setViewing(p)}>
+                        <Icon name="eye" />
+                      </button>
+                      <button type="button" className="icon-btn" title="Edit profile" aria-label={`Edit profile of ${p.fullName}`} onClick={() => startEdit(p)}>
+                        <Icon name="pencil" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+
+      {viewing && (
+        <ProfileViewModal
+          profile={viewing}
+          requisition={requisition}
+          onViewDoc={(kind) => setViewingDoc({ profile: viewing, kind })}
+          onEdit={() => {
+            const p = viewing;
+            setViewing(null);
+            startEdit(p);
+          }}
+          onClose={() => setViewing(null)}
+        />
+      )}
+
+      {viewingDoc && (
+        <DocumentViewer
+          title={`${viewingDoc.kind === 'resume' ? 'Resume' : 'PAN copy'} · ${viewingDoc.profile.fullName}`}
+          fileName={(viewingDoc.kind === 'resume' ? viewingDoc.profile.resume : viewingDoc.profile.pan)?.fileName ?? ''}
+          load={viewingDoc.kind === 'resume' ? loadResume : loadPan}
+          onClose={() => setViewingDoc(null)}
+        />
       )}
 
       {formOpen && (

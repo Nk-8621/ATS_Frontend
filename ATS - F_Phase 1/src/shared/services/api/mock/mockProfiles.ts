@@ -5,6 +5,16 @@ import type { AtsScore, CandidateProfile, CandidateSource, DocumentFile, Generat
 import { mockJdSkills } from './mockJobDescriptions';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
+import type { FileContent } from '../../http/http.service';
+
+/** Files uploaded in sample data mode, so they can be viewed again (lost on reload). */
+const uploaded = new Map<number, File>();
+
+/** Stand-in page for seeded sample files (no real file exists). */
+function sampleFile(title: string, p: CandidateProfile): Blob {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123"><rect width="794" height="1123" fill="#fff"/><text x="60" y="110" font-family="Segoe UI,Arial" font-size="30" font-weight="700" fill="#111">${p.fullName}</text><text x="60" y="150" font-family="Segoe UI,Arial" font-size="16" fill="#555">${p.mobile} · ${p.email}</text><line x1="60" y1="180" x2="734" y2="180" stroke="#ddd"/><text x="60" y="230" font-family="Segoe UI,Arial" font-size="18" fill="#333">${title} (sample data mode)</text><text x="60" y="265" font-family="Segoe UI,Arial" font-size="15" fill="#777">Upload a real file with Edit to see it here.</text></svg>`;
+  return new Blob([svg], { type: 'image/svg+xml' });
+}
 
 export const mockSources: CandidateSource[] = [
   { sourceId: 1, name: 'Manual upload' },
@@ -120,6 +130,7 @@ export const mockProfiles = {
     await mockDelay();
     const p = find(requisitionId, candidateId);
     p.resume = { documentId: nextDocId++, fileName: file.name };
+    uploaded.set(p.resume.documentId, file);
     return { ...p.resume };
   },
 
@@ -127,7 +138,22 @@ export const mockProfiles = {
     await mockDelay();
     const p = find(requisitionId, candidateId);
     p.pan = { documentId: nextDocId++, fileName: file.name };
+    uploaded.set(p.pan.documentId, file);
     return { ...p.pan };
+  },
+
+  async getResume(requisitionId: number, candidateId: number): Promise<FileContent> {
+    await mockDelay();
+    const p = find(requisitionId, candidateId);
+    if (!p.resume) throw new ApiError(404, 'No resume is attached to this profile.');
+    return { blob: uploaded.get(p.resume.documentId) ?? sampleFile('Resume', p), fileName: p.resume.fileName };
+  },
+
+  async getPan(requisitionId: number, candidateId: number): Promise<FileContent> {
+    await mockDelay();
+    const p = find(requisitionId, candidateId);
+    if (!p.pan) throw new ApiError(404, 'No PAN copy is attached to this profile.');
+    return { blob: uploaded.get(p.pan.documentId) ?? sampleFile('PAN copy', p), fileName: p.pan.fileName };
   },
 };
 

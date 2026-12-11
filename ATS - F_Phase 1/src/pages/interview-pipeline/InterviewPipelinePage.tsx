@@ -1,3 +1,4 @@
+import { isBackwardStage, MOVE_BACK_HR_ONLY } from '../../shared/helpers/stageRules';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KpiTile } from '../../shared/components/kpi-tile/KpiTile';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
@@ -72,6 +73,15 @@ export default function InterviewPipelinePage() {
     setItems((list) => list.map((i) => updated.find((u) => u.applicationId === i.applicationId) ?? i));
 
   const changeStage = async (applicationIds: number[], stageId: number) => {
+    // Forward only for recruiters; the API checks this too.
+    if (!isHr) {
+      const back = items.filter((i) => applicationIds.includes(i.applicationId) && isBackwardStage(stages, i.stageId, stageId));
+      if (back.length) {
+        const name = stages.find((s) => s.stageId === stageId)?.name ?? 'that stage';
+        setNotice({ kind: 'error', text: `${MOVE_BACK_HR_ONLY} Not moved to ${name}: ${back.map((i) => `${i.candidateName} (${i.stageName})`).join(', ')}.` });
+        return;
+      }
+    }
     setBusy(true);
     setNotice(null);
     try {
@@ -251,18 +261,21 @@ export default function InterviewPipelinePage() {
                     {isHr && <td>{i.recruiterName}</td>}
                     <td>
                       <select
-                        className="auto"
+                        className="stage-select"
                         aria-label={`Stage of ${i.candidateName}`}
                         value={i.stageId}
                         disabled={busy}
                         onChange={(e) => void changeStage([i.applicationId], Number(e.target.value))}
                       >
                         {stages.length === 0 && <option value={i.stageId}>{i.stageName}</option>}
-                        {stages.map((s) => (
-                          <option key={s.stageId} value={s.stageId}>
-                            {s.name}
-                          </option>
-                        ))}
+                        {stages.map((s) => {
+                          const back = !isHr && isBackwardStage(stages, i.stageId, s.stageId);
+                          return (
+                            <option key={s.stageId} value={s.stageId} disabled={back}>
+                              {s.name}
+                            </option>
+                          );
+                        })}
                       </select>
                     </td>
                     <td>

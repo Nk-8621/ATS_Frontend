@@ -11,6 +11,8 @@ import { mockProfiles } from './mock/mockProfiles';
   PUT  /api/requisitions/{id}/profiles/{candidateId}         <- SaveProfileRequest -> CandidateProfile
   POST /api/requisitions/{id}/profiles/{candidateId}/resume  (multipart, field "file") -> DocumentFile
   POST /api/requisitions/{id}/profiles/{candidateId}/pan     (multipart, field "file") -> DocumentFile
+  GET  /api/requisitions/{id}/profiles/{candidateId}/resume  -> the file, inline (to view)
+  GET  /api/requisitions/{id}/profiles/{candidateId}/pan     -> the file, inline (to view)
   GET  /api/candidate-sources                                -> CandidateSource[]
   A mobile or email that already exists is rejected (400 with field errors).
 */
@@ -25,6 +27,8 @@ const live = {
     httpService.postFile<DocumentFile>(apis.profileResume(requisitionId, candidateId), file),
   uploadPan: (requisitionId: number, candidateId: number, file: File) =>
     httpService.postFile<DocumentFile>(apis.profilePan(requisitionId, candidateId), file),
+  getResume: (requisitionId: number, candidateId: number) => httpService.getFile(apis.profileResume(requisitionId, candidateId)),
+  getPan: (requisitionId: number, candidateId: number) => httpService.getFile(apis.profilePan(requisitionId, candidateId)),
 };
 
 export const profilesService = environment.useMocks ? mockProfiles : live;
