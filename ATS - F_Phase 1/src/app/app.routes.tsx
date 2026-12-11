@@ -8,21 +8,20 @@ import ScreeningCalling from '../pages/ScreeningCalling/ScreeningCalling';
 
 export interface AppRoute {
   path: string;
-  label: string; // tab text in the header
   element: ReactElement;
 }
 
 /**
  * Pages and their URLs (same idea as the company project's app/app.routes.ts).
- * Only the pages in scope so far; add a line here when a new screen starts.
+ * The left navigation (app.nav.ts) links to these paths.
  */
 export const appRoutes: AppRoute[] = [
-  { path: '/dashboard', label: 'Dashboard', element: <RecruiterDashboardPage /> },
-  { path: '/requisitions', label: 'Requisitions', element: <RequisitionsPage /> },
-  { path: '/screening-calling', label: 'Screening & Calling', element: <ScreeningCalling /> },
-  { path: '/interview-pipeline', label: 'Interview Pipeline', element: <InterviewPipelinePage /> },
-  { path: '/add-candidate', label: '+ Add Candidate', element: <AddCandidatePage /> },
-  { path: '/job-descriptions', label: 'Job Descriptions', element: <JobDescriptionsPage /> },
+  { path: '/dashboard', element: <RecruiterDashboardPage /> },
+  { path: '/requisitions', element: <RequisitionsPage /> },
+  { path: '/screening-calling', element: <ScreeningCalling /> },
+  { path: '/interview-pipeline', element: <InterviewPipelinePage /> },
+  { path: '/add-candidate', element: <AddCandidatePage /> },
+  { path: '/job-descriptions', element: <JobDescriptionsPage /> },
 ];
 
 export const defaultRoute = '/dashboard';

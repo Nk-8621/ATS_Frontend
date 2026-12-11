@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import Header from '../shared/components/header/Header';
+import { AppShell } from '../shared/components/app-shell/AppShell';
+import { ToastProvider } from '../shared/components/toast/Toast';
 import { CurrentUserProvider } from '../shared/services/common/CurrentUserContext';
 import { appRoutes, defaultRoute } from './app.routes';
 
@@ -7,16 +8,17 @@ import { appRoutes, defaultRoute } from './app.routes';
 export default function App() {
   return (
     <CurrentUserProvider>
-      <Header />
-      <main>
-        <Routes>
-          <Route path="/" element={<Navigate to={defaultRoute} replace />} />
-          {appRoutes.map((r) => (
-            <Route key={r.path} path={r.path} element={r.element} />
-          ))}
-          <Route path="*" element={<Navigate to={defaultRoute} replace />} />
-        </Routes>
-      </main>
+      <ToastProvider>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+            {appRoutes.map((r) => (
+              <Route key={r.path} path={r.path} element={r.element} />
+            ))}
+            <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+          </Routes>
+        </AppShell>
+      </ToastProvider>
     </CurrentUserProvider>
   );
 }
