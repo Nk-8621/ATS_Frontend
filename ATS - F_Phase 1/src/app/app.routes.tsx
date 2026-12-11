@@ -19,10 +19,10 @@ export interface AppRoute {
 export const appRoutes: AppRoute[] = [
   { path: '/dashboard', label: 'Dashboard', element: <RecruiterDashboardPage /> },
   { path: '/requisitions', label: 'Requisitions', element: <RequisitionsPage /> },
+  { path: '/job-descriptions', label: 'Job Descriptions', element: <JobDescriptionsPage /> },
+  { path: '/add-candidate', label: '+ Add Candidate', element: <AddCandidatePage /> },
   { path: '/screening-calling', label: 'Screening & Calling', element: <ScreeningCalling /> },
   { path: '/interview-pipeline', label: 'Interview Pipeline', element: <InterviewPipelinePage /> },
-  { path: '/add-candidate', label: '+ Add Candidate', element: <AddCandidatePage /> },
-  { path: '/job-descriptions', label: 'Job Descriptions', element: <JobDescriptionsPage /> },
 ];
 
 export const defaultRoute = '/dashboard';

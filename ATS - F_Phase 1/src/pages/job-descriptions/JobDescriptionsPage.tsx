@@ -515,20 +515,19 @@ export default function JobDescriptionsPage() {
                 <button type="submit" className="btn" disabled={saving}>
                   {saving ? 'Saving…' : isNew ? 'Create requisition' : 'Save JD'}
                 </button>
-                {isNew && (
-                  <button
-                    type="button"
-                    className="btn o"
-                    disabled={saving}
-                    onClick={() => {
-                      if (dirty && !window.confirm('Discard this new requisition?')) return;
-                      resetEditor();
-                      setIsNew(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn o"
+                  disabled={saving}
+                  onClick={() => {
+                    if (dirty && !window.confirm(isNew ? 'Discard this new requisition?' : 'You have unsaved changes. Discard them?')) return;
+                    resetEditor();
+                    setIsNew(false);
+                    setSelectedId(null);
+                  }}
+                >
+                  {isNew ? 'Cancel' : 'Close'}
+                </button>
                 {dirty && !saving && <span className="mu">Unsaved changes</span>}
               </div>
               <p className="mu">
