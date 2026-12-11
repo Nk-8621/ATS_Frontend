@@ -481,7 +481,7 @@ export default function JobDescriptionsPage() {
                     onChange={(e) => setField('noticePeriod', e.target.value)}
                   />
                 </Field>
-                <Field label="JD file (PDF, DOC, DOCX, up to 500 KB)" htmlFor="jd-file" error={errors.file}>
+                <Field label="JD file" hint="PDF, DOC, DOCX · up to 500 KB" htmlFor="jd-file" error={errors.file}>
                   <input
                     id="jd-file"
                     ref={fileInput}

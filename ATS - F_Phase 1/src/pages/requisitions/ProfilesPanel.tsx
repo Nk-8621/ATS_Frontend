@@ -26,7 +26,15 @@ const ATS_REFRESH_MS = environment.useMocks ? 2000 : 20000;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
-export default function ProfilesPanel({ requisition, onClose }: { requisition: Requisition; onClose: () => void }) {
+export default function ProfilesPanel({
+  requisition,
+  onClose,
+  onSaved,
+}: {
+  requisition: Requisition;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const [profiles, setProfiles] = useState<CandidateProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -147,6 +155,7 @@ export default function ProfilesPanel({ requisition, onClose }: { requisition: R
         editing ? list.map((p) => (p.candidateId === saved.candidateId ? saved : p)) : [saved, ...list],
       );
       setHighlightId(saved.candidateId);
+      onSaved?.();
       setNotice(
         failedUploads.length
           ? { kind: 'error', text: `${saved.fullName} saved, but not uploaded: ${failedUploads.join('; ')}` }

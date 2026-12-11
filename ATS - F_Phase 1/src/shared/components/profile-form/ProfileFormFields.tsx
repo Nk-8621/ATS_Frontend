@@ -86,7 +86,7 @@ export function ProfileFormFields({ form, idPrefix = 'pf' }: { form: ProfileForm
           ))}
         </select>
       </Field>
-      <Field label="Resume (PDF, DOC, DOCX, up to 500 KB)" htmlFor={id('resume')} error={errors.resume}>
+      <Field label="Resume" hint="PDF, DOC, DOCX · up to 500 KB" htmlFor={id('resume')} error={errors.resume}>
         <input
           id={id('resume')}
           ref={form.resumeInput}
@@ -95,7 +95,7 @@ export function ProfileFormFields({ form, idPrefix = 'pf' }: { form: ProfileForm
           onChange={form.onPickResume}
         />
       </Field>
-      <Field label="PAN copy (PDF, JPG, PNG, up to 500 KB)" htmlFor={id('pan')} error={errors.pan}>
+      <Field label="PAN copy" hint="PDF, JPG, PNG · up to 500 KB" htmlFor={id('pan')} error={errors.pan}>
         <input id={id('pan')} ref={form.panInput} type="file" accept={PAN_EXTENSIONS.join(',')} onChange={form.onPickPan} />
       </Field>
     </div>

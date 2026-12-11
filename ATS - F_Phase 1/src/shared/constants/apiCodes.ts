@@ -24,6 +24,11 @@ export const apis = {
   profileResume: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/resume`,
   profilePan: (requisitionId: number, candidateId: number) => `/requisitions/${requisitionId}/profiles/${candidateId}/pan`,
 
+  // Status tracker (screen: Nandakishore, API: Sameer)
+  statusTracker: (requisitionId: number) => `/requisitions/${requisitionId}/status-tracker`,
+  statusTrackerRow: (applicationId: number) => `/status-tracker/${applicationId}`,
+  statusTrackerKeka: (applicationId: number) => `/status-tracker/${applicationId}/push-to-keka`,
+
   // ATS score (Nandakishore)
   atsScoresGenerate: '/ats-scores/generate',
   candidateSources: '/candidate-sources',

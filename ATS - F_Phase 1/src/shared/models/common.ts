@@ -255,3 +255,29 @@ export interface ApiErrorBody {
   details?: string;
   errors?: Record<string, string[]>;
 }
+
+/* ---------- Status tracker (screen: Nandakishore · API: Sameer) ---------- */
+
+/** One candidate on a requisition with all three statuses. */
+export interface StatusTrackerRow {
+  applicationId: number;
+  candidateId: number;
+  candidateName: string;
+  mobile: string;
+  callStatusId: number;
+  callStatus: string;
+  screeningStatusId: number;
+  screeningStatus: string;
+  /** Interview / offer stage; null until the candidate is shortlisted. */
+  stageId: number | null;
+  stageName: string | null;
+  /** When the joined candidate was pushed to KEKA for onboarding; null = not pushed. */
+  kekaPushedOn: string | null;
+}
+
+/** Body of PATCH /status-tracker/{applicationId}: send only the status that changed. */
+export interface UpdateTrackerRequest {
+  callStatusId?: number;
+  screeningStatusId?: number;
+  stageId?: number;
+}

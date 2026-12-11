@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { KpiTile } from '../../shared/components/kpi-tile/KpiTile';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
@@ -157,6 +158,14 @@ export default function InterviewPipelinePage() {
         }
       />
 
+      {counts.length > 0 && (
+        <div className="grid stage-tiles">
+          {counts.map((s) => (
+            <KpiTile key={s.stageId} label={s.name} value={s.count} tone={stageTone(s.name)} />
+          ))}
+        </div>
+      )}
+
       <section className="card">
         <div className="card-head">
           <h2>Shortlisted candidates</h2>
@@ -280,15 +289,6 @@ export default function InterviewPipelinePage() {
           </div>
         )}
 
-        {counts.length > 0 && (
-          <div className="row" style={{ marginTop: 12 }}>
-            {counts.map((s) => (
-              <span key={s.stageId} className="tag">
-                {s.name}: {s.count}
-              </span>
-            ))}
-          </div>
-        )}
       </section>
 
       {interviewsFor && (
@@ -304,4 +304,13 @@ export default function InterviewPipelinePage() {
       )}
     </>
   );
+}
+
+/** Top-edge colour of a stage card: waiting, interviewing, offer/joined, rejected. */
+function stageTone(name: string): 'mu' | 'in' | 'ac' | 'ok' | 'er' {
+  if (name === 'Rejected') return 'er';
+  if (name === 'Selected' || name === 'Offered' || name === 'Joined') return 'ok';
+  if (name === 'Round 1' || name === 'Round 2' || name === 'HR Round') return 'ac';
+  if (name === 'Schedule Interview' || name === 'Interview Scheduled') return 'in';
+  return 'mu';
 }

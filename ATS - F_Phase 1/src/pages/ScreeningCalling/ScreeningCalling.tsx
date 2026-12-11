@@ -9,6 +9,7 @@ import { Banner } from '../../shared/components/banner/Banner';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
+import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 
 const PAGE_SIZE = 10;
 
@@ -35,7 +36,7 @@ const initialEditForm: EditForm = {
 
 const ScreeningCalling = () => {
   const [screeningData, setScreeningData] = useState<ScreeningResponse[]>([]);
-  const [currentUser, setCurrentUser] = useState<UserSummary | null>(null);
+  const { user: currentUser } = useCurrentUser();
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
   const [recruiters, setRecruiters] = useState<UserSummary[]>([]);
 
@@ -102,39 +103,19 @@ const ScreeningCalling = () => {
     }
   }, []);
 
+  // Uses the signed-in user already loaded by the app (no second /auth/me call) and loads everything at once.
   useEffect(() => {
-    const initialize = async () => {
-      try {
-        const user = await usersService.me();
-
-        setCurrentUser(user);
-
-        if (user.role === 'HR Manager') {
-          await Promise.all([
-            loadRequisitions(),
-            loadRecruiters()
-          ]);
-
-          await loadScreeningDetails();
-
-        } else if (user.role === 'Recruiter') {
-          await loadRequisitions(user.userId);
-          await loadScreeningDetails();
-
-        } else {
-          setError('You are not authorized to view this page.');
-          setLoading(false);
-        }
-
-      } catch (err) {
-        console.error(err);
-        setError('Unable to initialize screening page.');
-        setLoading(false);
-      }
-    };
-
-    initialize();
-  }, [loadRequisitions, loadRecruiters, loadScreeningDetails]);
+    if (!currentUser) return;
+    setLoading(true);
+    if (currentUser.role === 'HR Manager') {
+      void Promise.all([loadRequisitions(), loadRecruiters(), loadScreeningDetails()]);
+    } else if (currentUser.role === 'Recruiter') {
+      void Promise.all([loadRequisitions(currentUser.userId), loadScreeningDetails()]);
+    } else {
+      setError('You are not authorized to view this page.');
+      setLoading(false);
+    }
+  }, [currentUser, loadRequisitions, loadRecruiters, loadScreeningDetails]);
 
   const handleRequisitionChange = async (value: string) => {
     const id = value ? Number(value) : '';

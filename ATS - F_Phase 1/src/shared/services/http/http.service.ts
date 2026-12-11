@@ -6,7 +6,20 @@ import { ApiError } from '../../models/api-error';
  * Low-level HTTP calls (same role as the company project's http.service).
  * Feature services in shared/services/api call these; pages never call fetch directly.
  */
+/** Development only: API calls slower than this are reported in the browser console. */
+const SLOW_CALL_MS = 1000;
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const started = performance.now();
+  try {
+    return await send<T>(path, init);
+  } finally {
+    const ms = Math.round(performance.now() - started);
+    if (import.meta.env.DEV && ms > SLOW_CALL_MS) console.warn(`[ATS] Slow API call: ${init.method ?? 'GET'} ${path} took ${ms} ms`);
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${environment.apiBaseUrl}${path}`, {

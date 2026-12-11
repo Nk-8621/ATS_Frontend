@@ -10,12 +10,14 @@ import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import { formatDate, formatDuration } from '../../shared/helpers/dates';
 import ProfilesPanel from './ProfilesPanel';
+import StatusTrackerPanel from './StatusTrackerPanel';
 
 /*
   Requisitions page (screen S3): list, status, HR Manager reassignment, duration of closed
-  requisitions, and Profiles (candidates on a requisition, in ProfilesPanel).
+  requisitions. "Profiles" opens the candidates on a requisition (ProfilesPanel) with the Status tracker
+  (all statuses of those candidates, StatusTrackerPanel) under it, as in the management prototype.
   New requisitions are created from Job Descriptions → "Add new" (role name + JD in one save).
-  Not yet: job posting ticks and the Status tracker sub-view.
+  Not yet: job posting ticks.
 */
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
@@ -32,7 +34,8 @@ export default function RequisitionsPage() {
 
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [profilesId, setProfilesId] = useState<number | null>(null); // requisition whose Profiles are open
+  const [profilesId, setProfilesId] = useState<number | null>(null); // requisition whose panel is open
+  const [trackerKey, setTrackerKey] = useState(0); // bumped when a profile is saved, so the Status tracker reloads
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -216,10 +219,10 @@ export default function RequisitionsPage() {
                         </select>
                       </td>
                     )}
-                    <td>
+                    <td className="nowrap">
                       <button
                         type="button"
-                        className="btn o"
+                        className="btn o panel-btn"
                         aria-pressed={r.requisitionId === profilesId}
                         onClick={() => setProfilesId(r.requisitionId === profilesId ? null : r.requisitionId)}
                       >
@@ -235,7 +238,14 @@ export default function RequisitionsPage() {
       </section>
 
       {profilesRequisition && (
-        <ProfilesPanel requisition={profilesRequisition} onClose={() => setProfilesId(null)} />
+        <>
+          <ProfilesPanel
+            requisition={profilesRequisition}
+            onClose={() => setProfilesId(null)}
+            onSaved={() => setTrackerKey((k) => k + 1)}
+          />
+          <StatusTrackerPanel requisition={profilesRequisition} refreshKey={trackerKey} />
+        </>
       )}
     </>
   );
