@@ -33,10 +33,17 @@ export default function ProfilesPanel({
   requisition,
   onClose,
   onSaved,
+  embedded = false,
+  startAdding = false,
 }: {
   requisition: Requisition;
-  onClose: () => void;
+  /** Shows a Close button (Requisitions list); absent on the requisition page tab. */
+  onClose?: () => void;
   onSaved?: () => void;
+  /** Shown inside the requisition page: no scroll-into-view, shorter heading. */
+  embedded?: boolean;
+  /** Open the "Add new" pop-up straight away (Add candidate). */
+  startAdding?: boolean;
 }) {
   const [profiles, setProfiles] = useState<CandidateProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,8 +87,8 @@ export default function ProfilesPanel({
     setHighlightId(null);
     setSelected(new Set());
     void load();
-    card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [load]);
+    if (!embedded) card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [load, embedded]);
 
   // While any score is Pending/Processing, refresh the list quietly until it is done.
   const scoring = profiles.some((p) => p.atsScore?.status === 'Pending' || p.atsScore?.status === 'Processing');
@@ -139,6 +146,12 @@ export default function ProfilesPanel({
     setFormOpen(true);
   };
 
+  // Add candidate from the requisitions list opens the form straight away (once).
+  useEffect(() => {
+    if (startAdding) openAdd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const startEdit = (p: CandidateProfile) => {
     resetForm();
     setEditing(p);
@@ -180,9 +193,7 @@ export default function ProfilesPanel({
   return (
     <section className="card" ref={card}>
       <div className="card-head">
-        <h2>
-          Profiles · {requisition.reqCode} {requisition.title}
-        </h2>
+        <h2>{embedded ? `Profiles (${profiles.length})` : `Profiles · ${requisition.reqCode} ${requisition.title}`}</h2>
         <div className="row">
           <button
             type="button"
@@ -197,12 +208,14 @@ export default function ProfilesPanel({
           >
             {generating ? 'Sending…' : `Generate ATS score${selected.size ? ` (${selected.size})` : ''}`}
           </button>
-          <button type="button" className="btn" onClick={openAdd}>
+          <button type="button" className="btn" onClick={openAdd} disabled={requisition.status === 'Closed'} title={requisition.status === 'Closed' ? 'This requisition is closed' : undefined}>
             + Add new
           </button>
-          <button type="button" className="btn o" onClick={onClose}>
-            Close
-          </button>
+          {onClose && (
+            <button type="button" className="btn o" onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
       </div>
 

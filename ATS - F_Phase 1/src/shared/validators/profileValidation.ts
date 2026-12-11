@@ -8,6 +8,8 @@ export const PROFILE_LIMITS = {
   qualification: 100,
   experienceMax: 60,
   ctcMax: 9999.99,
+  currentCompany: 150,
+  noticePeriod: 30,
 } as const;
 
 export const RESUME_EXTENSIONS = ['.pdf', '.doc', '.docx'] as const;
@@ -23,6 +25,9 @@ export interface ProfileFormValues {
   qualification: string;
   ctcLpa: string;
   sourceId: string;
+  currentCompany: string;
+  expectedCtcLpa: string;
+  noticePeriod: string;
 }
 
 export type ProfileFormErrors = Partial<Record<keyof ProfileFormValues | 'resume' | 'pan', string>>;
@@ -36,6 +41,9 @@ export const emptyProfileForm: ProfileFormValues = {
   qualification: '',
   ctcLpa: '',
   sourceId: '1',
+  currentCompany: '',
+  expectedCtcLpa: '',
+  noticePeriod: '',
 };
 
 /** "+91 98480 12345", "098480-12345" and "9848012345" all become "9848012345". Returns null if not valid. */
@@ -82,6 +90,14 @@ export function validateProfile(values: ProfileFormValues): ProfileFormErrors {
     errors.ctcLpa = `CTC must be more than 0 and up to ${PROFILE_LIMITS.ctcMax} LPA.`;
   }
 
+  const ectc = toNumber(values.expectedCtcLpa);
+  if (ectc !== null && (Number.isNaN(ectc) || ectc <= 0 || ectc > PROFILE_LIMITS.ctcMax))
+    errors.expectedCtcLpa = `Expected CTC must be more than 0 and up to ${PROFILE_LIMITS.ctcMax} LPA.`;
+  if (values.currentCompany.trim().length > PROFILE_LIMITS.currentCompany)
+    errors.currentCompany = `Keep the company under ${PROFILE_LIMITS.currentCompany} characters.`;
+  if (values.noticePeriod.trim().length > PROFILE_LIMITS.noticePeriod)
+    errors.noticePeriod = `Keep the notice period under ${PROFILE_LIMITS.noticePeriod} characters.`;
+
   if (values.location.trim().length > PROFILE_LIMITS.location) errors.location = `Keep the location under ${PROFILE_LIMITS.location} characters.`;
   if (values.qualification.trim().length > PROFILE_LIMITS.qualification)
     errors.qualification = `Keep the qualification under ${PROFILE_LIMITS.qualification} characters.`;
@@ -101,6 +117,9 @@ export function toProfileRequest(values: ProfileFormValues): SaveProfileRequest 
     qualification: text(values.qualification),
     ctcLpa: values.ctcLpa.trim() ? Math.round(Number(values.ctcLpa) * 100) / 100 : null,
     sourceId: Number(values.sourceId) || 1,
+    currentCompany: text(values.currentCompany),
+    expectedCtcLpa: values.expectedCtcLpa.trim() ? Math.round(Number(values.expectedCtcLpa) * 100) / 100 : null,
+    noticePeriod: text(values.noticePeriod),
   };
 }
 
@@ -115,5 +134,8 @@ export function toProfileForm(p: CandidateProfile): ProfileFormValues {
     qualification: p.qualification ?? '',
     ctcLpa: p.ctcLpa === null ? '' : String(p.ctcLpa),
     sourceId: String(p.sourceId),
+    currentCompany: p.currentCompany ?? '',
+    expectedCtcLpa: p.expectedCtcLpa == null ? '' : String(p.expectedCtcLpa),
+    noticePeriod: p.noticePeriod ?? '',
   };
 }

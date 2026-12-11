@@ -39,6 +39,30 @@ export const apis = {
   pipelineStage: '/pipeline/stage',
   pipelineInterview: (applicationId: number, stageId: number) => `/pipeline/${applicationId}/interviews/${stageId}`,
 
+  // Interviews (Nandakishore)
+  interviews: '/interviews',
+  interview: (interviewId: number) => `/interviews/${interviewId}`,
+  interviewSchedulable: '/interviews/schedulable',
+  interviewBusy: '/interviews/busy',
+  interviewCriteria: '/interviews/criteria',
+  interviewReschedule: (interviewId: number) => `/interviews/${interviewId}/reschedule`,
+  interviewCancel: (interviewId: number) => `/interviews/${interviewId}/cancel`,
+  interviewScorecard: (interviewId: number, interviewerId: number) => `/interviews/${interviewId}/scorecards/${interviewerId}`,
+  interviewPanel: '/interview-panel',
+
+  // Candidates, KPIs, dashboard, reports (Nandakishore)
+  candidates: '/candidates',
+  candidate: (applicationId: number) => `/candidates/${applicationId}`,
+  candidateTrack: (applicationId: number) => `/candidates/${applicationId}/track`,
+  kekaPushed: (applicationId: number) => `/applications/${applicationId}/keka-pushed`,
+  kpis: '/kpis',
+  kpiTargets: '/kpis/targets',
+  dashboard: '/dashboard',
+  navCounts: '/nav-counts',
+  reports: '/reports',
+  requisition: (requisitionId: number) => `/requisitions/${requisitionId}`,
+  requisitionTimeline: (requisitionId: number) => `/requisitions/${requisitionId}/timeline`,
+
   // Recruiter Dashboard (Sameer, T24)
   recruiterDashboard: '/dashboard/recruiter',
 

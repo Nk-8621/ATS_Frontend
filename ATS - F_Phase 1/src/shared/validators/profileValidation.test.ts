@@ -58,6 +58,9 @@ describe('toProfileRequest', () => {
       qualification: null,
       ctcLpa: 12,
       sourceId: 1,
+      currentCompany: null,
+      expectedCtcLpa: null,
+      noticePeriod: null,
     });
   });
 });

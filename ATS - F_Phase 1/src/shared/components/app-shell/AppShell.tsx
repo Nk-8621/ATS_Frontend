@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { visibleSections } from '../../../app/app.nav';
 import { environment } from '../../../environments/environment';
+import type { NavCounts } from '../../models/insights';
+import { insightsService } from '../../services/api/insights.service';
 import { useCurrentUser } from '../../services/common/CurrentUserContext';
 import { Avatar } from '../avatar/Avatar';
 import DevUserSwitcher from '../dev-user-switcher/DevUserSwitcher';
@@ -13,6 +15,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useCurrentUser();
   const [collapsed, setCollapsed] = useState(false);
   const isHr = user?.role === 'HR Manager';
+  const { pathname } = useLocation();
+  const [counts, setCounts] = useState<NavCounts | null>(null);
+
+  // Menu counts are refreshed on every page change, so they follow the work done on the page before.
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    insightsService
+      .navCounts()
+      .then((c) => live && setCounts(c))
+      .catch(() => live && setCounts(null));
+    return () => {
+      live = false;
+    };
+  }, [user, pathname]);
 
   return (
     <div className="app">
@@ -67,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <NavLink key={item.path} to={item.path} className={({ isActive }) => `nv${isActive ? ' on' : ''}`} title={item.label}>
                     <Icon name={item.icon} size={18} />
                     <span>{isHr && item.hrLabel ? item.hrLabel : item.label}</span>
+                    {item.count && counts && counts[item.count] > 0 && <span className="nct num">{counts[item.count]}</span>}
                   </NavLink>
                 ),
               )}

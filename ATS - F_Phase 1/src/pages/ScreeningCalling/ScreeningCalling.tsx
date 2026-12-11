@@ -11,6 +11,7 @@ import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
+import CallConsole from './CallConsole';
 
 const PAGE_SIZE = 10;
 
@@ -33,9 +34,16 @@ const initialEditForm: EditForm = {
   callStatusId: '',
   screeningStatusId: '',
   remark: '',
+  callbackAt: '',
 };
 
+/** Call console (default) or this grid ("Grid edit"). */
 const ScreeningCalling = () => {
+  const [mode, setMode] = useState<'console' | 'grid'>('console');
+  return mode === 'console' ? <CallConsole onGrid={() => setMode('grid')} /> : <ScreeningGrid onConsole={() => setMode('console')} />;
+};
+
+const ScreeningGrid = ({ onConsole }: { onConsole: () => void }) => {
   const [screeningData, setScreeningData] = useState<ScreeningResponse[]>([]);
   const { user: currentUser } = useCurrentUser();
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
@@ -164,6 +172,7 @@ const ScreeningCalling = () => {
       )?.id ?? '',
 
       remark: item.remark ?? '',
+      callbackAt: item.callbackAt ? item.callbackAt.slice(0, 16) : '',
     });
   };
 
@@ -191,6 +200,7 @@ const ScreeningCalling = () => {
       callStatusId: Number(editForm.callStatusId),
       screeningStatusId: Number(editForm.screeningStatusId),
       remark: editForm.remark.trim() || null,
+      callbackAt: Number(editForm.callStatusId) === 4 && editForm.callbackAt ? `${editForm.callbackAt}:00` : null,
     };
 
     try {
@@ -235,7 +245,18 @@ const ScreeningCalling = () => {
         )
       }
       actions={
-        isHRManager && (
+        <>
+        <div className="seg" aria-label="View">
+          <button type="button" onClick={onConsole}>
+            <Icon name="phone" size={15} />
+            Call console
+          </button>
+          <button type="button" className="on" aria-pressed="true">
+            <Icon name="list-checks" size={15} />
+            Grid edit
+          </button>
+        </div>
+        {isHRManager && (
           <div className="filter">
             <label htmlFor="sc-rec">Recruiter</label>
             <select id="sc-rec" value={selectedRecruiterId} onChange={e => handleRecruiterChange(e.target.value)}>
@@ -247,7 +268,8 @@ const ScreeningCalling = () => {
               ))}
             </select>
           </div>
-        )
+        )}
+        </>
       }
     />
   );
@@ -319,7 +341,10 @@ const ScreeningCalling = () => {
                     <td>{item.reqCode}</td>
                     {isHRManager && <td>{item.recruiterName || '–'}</td>}
                     <td className="nowrap">{item.phone}</td>
-                    <td>{item.callStatus || '–'}</td>
+                    <td>
+                      {item.callStatus || '–'}
+                      {item.callbackAt && <div className="sub">Call back {item.callbackAt.slice(11, 16)} · {item.callbackAt.slice(8, 10)}/{item.callbackAt.slice(5, 7)}</div>}
+                    </td>
                     <td>{item.screeningStatus || '–'}</td>
                     <td>{item.remark || <span className="mu">–</span>}</td>
                     <td>
@@ -374,6 +399,17 @@ const ScreeningCalling = () => {
                               ))}
                             </select>
                           </div>
+                          {Number(editForm.callStatusId) === 4 && (
+                            <div className="field">
+                              <label htmlFor="sc-callback">Call back at</label>
+                              <input
+                                id="sc-callback"
+                                type="datetime-local"
+                                value={editForm.callbackAt}
+                                onChange={e => setEditForm(p => ({ ...p, callbackAt: e.target.value }))}
+                              />
+                            </div>
+                          )}
                           <div className="field">
                             <label htmlFor="sc-remark">Remark</label>
                             <input

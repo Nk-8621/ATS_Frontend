@@ -60,6 +60,35 @@ export function ProfileFormFields({ form, idPrefix = 'pf' }: { form: ProfileForm
           onChange={(e) => setField('ctcLpa', e.target.value)}
         />
       </Field>
+      <Field label="Expected CTC (LPA)" htmlFor={id('ectc')} error={errors.expectedCtcLpa}>
+        <input
+          id={id('ectc')}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step={0.1}
+          value={values.expectedCtcLpa}
+          placeholder="e.g. 15"
+          onChange={(e) => setField('expectedCtcLpa', e.target.value)}
+        />
+      </Field>
+      <Field label="Current company" htmlFor={id('comp')} error={errors.currentCompany}>
+        <input
+          id={id('comp')}
+          value={values.currentCompany}
+          maxLength={PROFILE_LIMITS.currentCompany}
+          onChange={(e) => setField('currentCompany', e.target.value)}
+        />
+      </Field>
+      <Field label="Notice period" htmlFor={id('notice')} error={errors.noticePeriod}>
+        <input
+          id={id('notice')}
+          value={values.noticePeriod}
+          maxLength={PROFILE_LIMITS.noticePeriod}
+          placeholder="e.g. 30 days"
+          onChange={(e) => setField('noticePeriod', e.target.value)}
+        />
+      </Field>
       <Field label="Location" htmlFor={id('loc')} error={errors.location}>
         <input
           id={id('loc')}

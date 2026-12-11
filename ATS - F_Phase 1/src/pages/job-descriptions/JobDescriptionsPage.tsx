@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/models/api-error';
 import { jobDescriptionsService } from '../../shared/services/api/job-descriptions.service';
-import type { HireType, JdListItem, JobDescription, UserSummary } from '../../shared/models/common';
+import type { HireType, JdListItem, JobDescription, Requisition, UserSummary } from '../../shared/models/common';
+import { requisitionsService } from '../../shared/services/api/requisitions.service';
+import { Icon } from '../../shared/components/icon/Icon';
+import { PlannedChip, PLANNED_TIP } from '../../shared/components/planned/Planned';
+import { environment } from '../../environments/environment';
 import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Field } from '../../shared/components/field/Field';
-import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
 import {
   JD_FILE_EXTENSIONS,
@@ -26,9 +30,14 @@ import {
 } from '../../shared/validators/requisitionValidation';
 
 /*
-  Job Descriptions page (screen S7): list of requisitions with JD status, view/edit a JD, attach the JD file.
-  "+ Add new" creates a new requisition (REQ-10x with the role name) and its JD in one save.
+  Job descriptions (Concept 02): requisitions on the left with how complete their JD is (x of 6 fields);
+  the selected JD on the right (read view, Edit JD opens the form) with its completeness and where it is used.
+  "New requisition" creates a new requisition (REQ-10x with the role name) and its JD in one save.
+  ?new=1 opens New requisition; ?req=<id> opens that requisition's JD.
 */
+
+const JD_FIELDS = 6;
+type JdPivot = 'all' | 'attn';
 
 const emptyReqForm: NewRequisitionForm = { title: '', location: '', openings: '1', recruiterUserId: '' };
 
@@ -78,6 +87,10 @@ export default function JobDescriptionsPage() {
   const [listError, setListError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false); // the form is open for the selected JD
+  const [pivot, setPivot] = useState<JdPivot>('all');
+  const [reqs, setReqs] = useState<Requisition[]>([]);
+  const [params, setParams] = useSearchParams();
   const [isNew, setIsNew] = useState(false); // "Add new": requisition + JD
   const [reqForm, setReqForm] = useState<NewRequisitionForm>(emptyReqForm);
   const [reqErrors, setReqErrors] = useState<NewRequisitionErrors>({});
@@ -108,6 +121,7 @@ export default function JobDescriptionsPage() {
 
   useEffect(() => {
     void loadList();
+    requisitionsService.list().then(setReqs).catch(() => setReqs([]));
   }, [loadList]);
 
   useEffect(() => {
@@ -129,6 +143,7 @@ export default function JobDescriptionsPage() {
     if (dirty && !window.confirm('You have unsaved changes. Discard them?')) return;
     resetEditor();
     setSelectedId(null);
+    setEditing(false);
     setIsNew(true);
     setForm(emptyForm);
     setReqForm(emptyReqForm);
@@ -145,13 +160,13 @@ export default function JobDescriptionsPage() {
     if (dirty && (isNew || requisitionId !== selectedId) && !window.confirm('You have unsaved changes. Discard them?')) return;
     resetEditor();
     setIsNew(false);
+    setEditing(false);
     setSelectedId(requisitionId);
     setDetailLoading(true);
     try {
       const jd = await jobDescriptionsService.get(requisitionId);
       setDetail(jd);
       setForm(toForm(jd));
-      requestAnimationFrame(() => formCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e) {
       setDetailError(messageOf(e));
     } finally {
@@ -246,6 +261,7 @@ export default function JobDescriptionsPage() {
       }
       setDetail(saved);
       setForm(toForm(saved));
+      setEditing(false);
       setFile(null);
       setDirty(false);
       setErrors({});
@@ -277,33 +293,66 @@ export default function JobDescriptionsPage() {
   };
 
   const missingCount = list.filter((r) => !r.hasJd).length;
+  const needsAttention = (r: JdListItem) => !r.hasJd || (r.filledFields ?? JD_FIELDS) < JD_FIELDS;
+  const shownList = pivot === 'all' ? list : list.filter(needsAttention);
+  const selectedRow = list.find((r) => r.requisitionId === selectedId) ?? null;
+  const selectedReq = reqs.find((r) => r.requisitionId === selectedId) ?? null;
+
+  // ?new=1 / ?req=<id> from other pages; otherwise open the first requisition.
+  useEffect(() => {
+    if (listLoading) return;
+    const wantNew = params.get('new');
+    const wantReq = Number(params.get('req'));
+    if (wantNew) {
+      openAddNew();
+      setParams({}, { replace: true });
+    } else if (wantReq && list.some((r) => r.requisitionId === wantReq)) {
+      void openRequisition(wantReq).then(() => setEditing(!list.find((r) => r.requisitionId === wantReq)?.hasJd));
+      setParams({}, { replace: true });
+    } else if (selectedId === null && !isNew && list.length) {
+      void openRequisition(list[0].requisitionId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listLoading, list, params]);
+
+  const filled = (jd: JobDescription | null): [string, boolean][] => [
+    ['Experience', !!jd?.experienceRequired],
+    ['Qualification', !!jd?.qualification],
+    ['Budget', !!jd?.budgetRange],
+    ['Notice period', !!jd?.noticePeriod],
+    ['Key skills', !!jd?.keySkills],
+    ['Responsibilities', !!jd?.responsibilities],
+  ];
+  const showForm = isNew || (editing && selectedId !== null);
 
   return (
-    <>
+    <div className="page">
       <PageHeader
-        title="Job Descriptions"
-        subtitle={
-          <>
-            Signed in as <b>{user?.fullName}</b> · Add new creates the requisition and its job description together
-          </>
-        }
+        title="Job descriptions"
+        crumbs={[{ label: 'Recruiting' }, { label: 'Job descriptions' }]}
         actions={
           <button type="button" className="btn" onClick={openAddNew}>
-            + Add new
+            <Icon name="plus" size={15} />
+            New requisition
           </button>
         }
+        tabs={
+          <div className="pivots" role="tablist">
+            {(
+              [
+                ['all', 'All', list.length],
+                ['attn', 'Needs attention', list.filter(needsAttention).length],
+              ] as [JdPivot, string, number][]
+            ).map(([k, l, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
+                {l}
+                <span className="ct num">{n}</span>
+              </button>
+            ))}
+          </div>
+        }
       />
-      <section className="card sc">
-        <div className="card-head">
-          <h2>Job descriptions by requisition</h2>
-          {!listLoading && !listError && list.length > 0 && (
-            <span className="mu">
-              {missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}
-            </span>
-          )}
-        </div>
-
-        {listLoading && <Loading text="Loading requisitions…" />}
+      <div className="ivpad">
         {listError && (
           <Banner kind="error">
             {listError}{' '}
@@ -312,50 +361,176 @@ export default function JobDescriptionsPage() {
             </button>
           </Banner>
         )}
-        {!listLoading && !listError && list.length === 0 && (
-          <EmptyState title="No requisitions yet">Click “+ Add new” to create the first requisition with its job description.</EmptyState>
-        )}
-
-        {!listLoading && !listError && list.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Requisition</th>
-                <th>Recruiter</th>
-                <th>Hire for</th>
-                <th>Client</th>
-                <th className="num">Openings</th>
-                <th>JD status</th>
-                <th>JD file</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((r) => (
-                <tr key={r.requisitionId} className={r.requisitionId === selectedId ? 'selected' : undefined}>
-                  <td>
-                    {r.reqCode} · {r.title}
-                  </td>
-                  <td>{r.recruiterName}</td>
-                  <td>{r.hireType}</td>
-                  <td>{r.clientName ?? '–'}</td>
-                  <td className="num">{r.openings}</td>
-                  <td>{r.hasJd ? <span className="ok">✔ Added</span> : <span className="er">Missing</span>}</td>
-                  <td>{r.jdFileName ?? '–'}</td>
-                  <td>
-                    <button type="button" className="btn o" onClick={() => void openRequisition(r.requisitionId)}>
-                      {r.hasJd ? 'View / edit' : 'Add JD'}
-                    </button>
-                  </td>
-                </tr>
+        {listLoading ? (
+          <Loading text="Loading requisitions…" />
+        ) : (
+          <div className="jdlayout">
+            <section className="sec jdlist">
+              {shownList.map((r) => (
+                <button
+                  key={r.requisitionId}
+                  type="button"
+                  className={`jdl-i${r.requisitionId === selectedId && !isNew ? ' on' : ''}`}
+                  onClick={() => void openRequisition(r.requisitionId)}
+                >
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <b className="ell">{r.title}</b>
+                    <small>
+                      {r.reqCode} · {r.hireType === 'Client' ? r.clientName : 'Internal'}
+                    </small>
+                  </span>
+                  {r.hasJd ? (
+                    <span className={`num jdl-c${(r.filledFields ?? JD_FIELDS) < JD_FIELDS ? ' warn' : ''}`}>
+                      {r.filledFields ?? JD_FIELDS}/{JD_FIELDS}
+                    </span>
+                  ) : (
+                    <span className="jdl-c warn">No JD</span>
+                  )}
+                </button>
               ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+              {!shownList.length && (
+                <div className="empty">{list.length ? 'Every JD is complete.' : 'No requisitions yet. Use New requisition.'}</div>
+              )}
+              {list.length > 0 && (
+                <div className="gfoot">
+                  <span>{missingCount === 0 ? 'All requisitions have a JD' : `${missingCount} of ${list.length} missing a JD`}</span>
+                </div>
+              )}
+            </section>
 
-      {(selectedId !== null || isNew) && (
-        <form className="card" ref={formCard} onSubmit={(e) => void onSubmit(e)} noValidate>
+            {!showForm && (
+              <section className="sec jdview">
+                {detailLoading && <Loading text="Loading job description…" />}
+                {detailError && <Banner kind="error">{detailError}</Banner>}
+                {!detailLoading && detail && selectedRow && (
+                  <>
+                    <div className="jdv-h">
+                      <div style={{ minWidth: 0 }}>
+                        <div className="sub num">
+                          {detail.reqCode} · {selectedRow.status}
+                        </div>
+                        <h2>{detail.title}</h2>
+                        <div className="sub">
+                          {selectedRow.hireType === 'Client' ? selectedRow.clientName : 'Internal'} · {selectedRow.location} · {selectedRow.openings} opening
+                          {selectedRow.openings === 1 ? '' : 's'} · {selectedRow.recruiterName}
+                        </div>
+                      </div>
+                      <span className="sp" />
+                      {selectedRow.status !== 'Closed' && (
+                        <button type="button" className="btn o" onClick={() => setEditing(true)}>
+                          <Icon name={selectedRow.hasJd ? 'pencil' : 'plus'} size={15} />
+                          {selectedRow.hasJd ? 'Edit JD' : 'Add JD'}
+                        </button>
+                      )}
+                      <Link className="btn o" to={`/requisitions/${detail.requisitionId}`}>
+                        <Icon name="external" size={14} />
+                        Requisition
+                      </Link>
+                    </div>
+                    {notice && (
+                      <div style={{ padding: '0 16px' }}>
+                        <Banner kind={notice.kind} onClose={() => setNotice(null)}>
+                          {notice.text}
+                        </Banner>
+                      </div>
+                    )}
+                    <div className="jdv-b">
+                      <div>
+                        {selectedRow.hasJd ? (
+                          <>
+                            <div className="jdfacts">
+                              {(
+                                [
+                                  ['Experience', detail.experienceRequired],
+                                  ['Qualification', detail.qualification],
+                                  ['Budget', detail.budgetRange],
+                                  ['Notice period', detail.noticePeriod],
+                                ] as [string, string | null][]
+                              ).map(([l, v]) => (
+                                <div key={l}>
+                                  <small>{l}</small>
+                                  <b>{v || '–'}</b>
+                                </div>
+                              ))}
+                            </div>
+                            <h4 className="jd-h">KEY SKILLS</h4>
+                            <div className="skills">
+                              {(detail.keySkills ?? '')
+                                .split(',')
+                                .map((x) => x.trim())
+                                .filter(Boolean)
+                                .map((x) => (
+                                  <span key={x} className="skill">
+                                    {x}
+                                  </span>
+                                ))}
+                              {!detail.keySkills && <span className="mu2">Not added</span>}
+                            </div>
+                            <h4 className="jd-h">ROLES &amp; RESPONSIBILITIES</h4>
+                            {detail.responsibilities ? (
+                              <ul className="jd-ul">
+                                {detail.responsibilities
+                                  .split(/\n|;\s+/)
+                                  .map((l) => l.replace(/^[-•*]\s*/, '').trim())
+                                  .filter(Boolean)
+                                  .map((l, i) => (
+                                    <li key={i}>{l}</li>
+                                  ))}
+                              </ul>
+                            ) : (
+                              <span className="mu2">Not added</span>
+                            )}
+                            <h4 className="jd-h">ATTACHMENT</h4>
+                            {detail.jdFile ? (
+                              <span className="attach">
+                                <Icon name="link" size={14} />
+                                {detail.jdFile.fileName}
+                              </span>
+                            ) : (
+                              <span className="mu2">No file attached</span>
+                            )}
+                          </>
+                        ) : (
+                          <div className="empty">
+                            <b>No job description yet</b>Add the JD so recruiters know the skills to screen for.
+                          </div>
+                        )}
+                      </div>
+                      <aside className="jdside">
+                        <h4 className="jd-h">COMPLETENESS</h4>
+                        {filled(selectedRow.hasJd ? detail : null).map(([l, ok]) => (
+                          <div key={l} className={`cmp${ok ? ' ok' : ''}`}>
+                            <Icon name={ok ? 'circle-check' : 'alert'} size={15} />
+                            {l}
+                          </div>
+                        ))}
+                        <h4 className="jd-h">USED FOR</h4>
+                        <div className="ro2">
+                          <label>Profiles</label>
+                          <div className="num">{selectedReq?.profiles ?? '–'}</div>
+                        </div>
+                        <div className="ro2">
+                          <label>In interview</label>
+                          <div className="num">{selectedReq?.inInterview ?? '–'}</div>
+                        </div>
+                        <div className="ro2">
+                          <label>Offers</label>
+                          <div className="num">{selectedReq?.offers ?? '–'}</div>
+                        </div>
+                        <div className={`ro2${environment.atsScoring ? '' : ' planned'}`} title={environment.atsScoring ? undefined : PLANNED_TIP}>
+                          <label>ATS scoring</label>
+                          <div>{environment.atsScoring ? (selectedRow.hasJd ? 'Available' : 'Needs the JD') : <PlannedChip text="Coming soon" />}</div>
+                        </div>
+                      </aside>
+                    </div>
+                  </>
+                )}
+                {!detailLoading && !detail && !detailError && <div className="empty">Pick a requisition on the left.</div>}
+              </section>
+            )}
+
+            {showForm && (
+        <form className="card jdform" ref={formCard} onSubmit={(e) => void onSubmit(e)} noValidate>
           {detailLoading && <Loading text="Loading job description…" />}
           {detailError && <Banner kind="error">{detailError}</Banner>}
 
@@ -515,20 +690,26 @@ export default function JobDescriptionsPage() {
                 <button type="submit" className="btn" disabled={saving}>
                   {saving ? 'Saving…' : isNew ? 'Create requisition' : 'Save JD'}
                 </button>
-                {isNew && (
-                  <button
-                    type="button"
-                    className="btn o"
-                    disabled={saving}
-                    onClick={() => {
-                      if (dirty && !window.confirm('Discard this new requisition?')) return;
+                <button
+                  type="button"
+                  className="btn o"
+                  disabled={saving}
+                  onClick={() => {
+                    if (dirty && !window.confirm(isNew ? 'Discard this new requisition?' : 'Discard your changes?')) return;
+                    if (isNew) {
                       resetEditor();
                       setIsNew(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                )}
+                      if (list.length) void openRequisition(list[0].requisitionId);
+                    } else {
+                      if (detail) setForm(toForm(detail));
+                      setErrors({});
+                      setDirty(false);
+                      setEditing(false);
+                    }
+                  }}
+                >
+                  Cancel
+                </button>
                 {dirty && !saving && <span className="mu">Unsaved changes</span>}
               </div>
               <p className="mu">
@@ -540,7 +721,10 @@ export default function JobDescriptionsPage() {
             </>
           )}
         </form>
-      )}
-    </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

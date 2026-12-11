@@ -15,6 +15,10 @@ export interface JdListItem {
   openings: number;
   hasJd: boolean;
   jdFileName: string | null;
+  location?: string;
+  status?: string;
+  /** How many of the six JD fields are filled. */
+  filledFields?: number;
 }
 
 export interface JdFile {
@@ -78,6 +82,10 @@ export interface CandidateProfile {
   location: string | null;
   qualification: string | null;
   ctcLpa: number | null;
+  /** New in the Phase 1 database (ATS_Phase1_NK); absent from older APIs. */
+  currentCompany?: string | null;
+  expectedCtcLpa?: number | null;
+  noticePeriod?: string | null;
   sourceId: number;
   sourceName: string;
   resume: DocumentFile | null;
@@ -122,6 +130,9 @@ export interface SaveProfileRequest {
   qualification: string | null;
   ctcLpa: number | null;
   sourceId: number;
+  currentCompany: string | null;
+  expectedCtcLpa: number | null;
+  noticePeriod: string | null;
 }
 
 /** GET /api/candidate-sources */
@@ -236,6 +247,14 @@ export interface Requisition {
   createdOn: string; // ISO, UTC
   startDate: string; // "2026-12-07": the day it was created
   endDate: string | null; // the day it was Closed; null while Open / On hold
+  /* Filled in by GET /api/requisitions (list screen); absent in sample-data mode. */
+  hireType?: HireType;
+  clientName?: string | null;
+  hasJd?: boolean;
+  profiles?: number;
+  inInterview?: number; // Interview Scheduled, Round 1, Round 2, HR Round
+  offers?: number; // Selected, Offered, Joined
+  filled?: number; // Joined
 }
 
 /** POST /api/requisitions. recruiterUserId is required for HR Managers; recruiters own what they create. */

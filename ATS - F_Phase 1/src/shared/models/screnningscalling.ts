@@ -11,6 +11,8 @@ export interface ScreeningResponse {
     callStatus: string;
     screeningStatus: string;
     remark: string | null;
+    /** When to call back (India local); set only with the "Call back" call status. */
+    callbackAt?: string | null;
 }
 
 export interface UpdateScreeningRequest {
@@ -18,10 +20,12 @@ export interface UpdateScreeningRequest {
     callStatusId: number;
     screeningStatusId: number;
     remark: string | null;
+    callbackAt?: string | null;
 }
 
 export interface EditForm {
   callStatusId: number | '';
   screeningStatusId: number | '';
   remark: string;
+  callbackAt: string;
 }
