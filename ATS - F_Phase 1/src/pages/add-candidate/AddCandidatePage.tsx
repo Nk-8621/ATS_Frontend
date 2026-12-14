@@ -142,7 +142,7 @@ export default function AddCandidatePage() {
               </Field>
             </div>
 
-            <ProfileFormFields form={form} idPrefix="ac" />
+            <ProfileFormFields form={form} idPrefix="ac" resumeFirst />
 
             <div className="row" style={{ marginTop: 12 }}>
               <button type="submit" className="btn" disabled={saving}>

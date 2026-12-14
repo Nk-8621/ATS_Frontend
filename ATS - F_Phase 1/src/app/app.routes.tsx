@@ -12,7 +12,7 @@ import JobDescriptionsPage from '../pages/job-descriptions/JobDescriptionsPage';
 import RecruiterDashboardPage from '../pages/recruiter-dashboard/RecruiterDashboardPage';
 import RequisitionPage from '../pages/requisitions/RequisitionPage';
 import RequisitionsPage from '../pages/requisitions/RequisitionsPage';
-import ScreeningCalling from '../pages/ScreeningCalling/ScreeningCalling';
+import ScreeningCalling from '../pages/ScreeningCalling/CallConsole';
 
 export interface AppRoute {
   path: string;

@@ -15,6 +15,8 @@ import type {
   SchedulableCandidate,
 } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
+import { isClientStage, PAIRED_STAGE, STAGE_ID_BY_NAME } from '../../shared/constants/stages';
+import { pairSwitchMessage } from '../../shared/helpers/stageRules';
 import {
   DURATIONS,
   LOCATIONS,
@@ -121,6 +123,12 @@ export default function ScheduleWizard({
     return [...map.values()];
   }, [candidates]);
   const shownCandidates = candidates.filter((c) => !reqFilter || c.requisitionId === Number(reqFilter));
+
+  /** Rounds offered for the chosen candidate's next step: both rounds of a pair are listed (e.g. Round 1 and Client Round 1). */
+  const roundOptions = edit ? [stageId] : (candidate?.nextStageIds?.length ? candidate.nextStageIds : candidate ? [candidate.nextStageId] : [stageId]);
+  const currentStageId = candidate ? STAGE_ID_BY_NAME[candidate.stageName] ?? null : null;
+  /** The other round of a pair is disabled when the candidate's stage is already its partner (only the HR Manager can switch). */
+  const roundBlocked = (r: number) => currentStageId != null && PAIRED_STAGE[currentStageId] === r;
 
   function pick(c: SchedulableCandidate) {
     setApplicationId(c.applicationId);
@@ -335,8 +343,24 @@ export default function ScheduleWizard({
                   <label htmlFor="wz-round">
                     Interview round<span className="rq">*</span>
                   </label>
-                  <select id="wz-round" className="inp" value={stageId} disabled>
-                    <option value={stageId}>{ROUND_NAMES[stageId]}</option>
+                  <select
+                    id="wz-round"
+                    className="inp"
+                    value={stageId}
+                    disabled={!!edit || roundOptions.length < 2}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setStageId(next);
+                      const d = ROUND_DEFAULT[next] ?? ROUND_DEFAULT[4];
+                      setRoundType(d.type);
+                      setDuration(d.duration);
+                    }}
+                  >
+                    {roundOptions.map((r) => (
+                      <option key={r} value={r} disabled={roundBlocked(r)} title={roundBlocked(r) ? pairSwitchMessage(currentStageId!, r) : undefined}>
+                        {ROUND_NAMES[r]}
+                      </option>
+                    ))}
                   </select>
                   <Err k="stageId" />
                 </div>
@@ -639,7 +663,7 @@ export default function ScheduleWizard({
           {!edit && candidate && ['Shortlisted', 'Schedule Interview'].includes(candidate.stageName) && (
             <label className="chk" style={{ marginTop: 14 }}>
               <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
-              Move {candidateName.split(' ')[0]} to&nbsp;<b>Interview Scheduled</b>
+              Move {candidateName.split(' ')[0]} to&nbsp;<b>{isClientStage(stageId) ? 'Client Submitted' : 'Interview Scheduled'}</b>
             </label>
           )}
           <div className="wsec">

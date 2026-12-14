@@ -1,7 +1,7 @@
 /* In-memory stand-in for the Profiles API, used only when VITE_USE_MOCKS=true.
    Same rules as the API (scope, duplicate mobile/email). Changes last until the page is reloaded. */
 import { ApiError } from '../../../models/api-error';
-import type { AtsScore, CandidateProfile, CandidateSource, DocumentFile, GenerateAtsScoresResponse, SaveProfileRequest } from '../../../models/common';
+import type { AtsScore, CandidateProfile, ResumeExtract, CandidateSource, DocumentFile, GenerateAtsScoresResponse, SaveProfileRequest } from '../../../models/common';
 import { mockJdSkills } from './mockJobDescriptions';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
@@ -90,6 +90,17 @@ function apply(p: CandidateProfile, body: SaveProfileRequest) {
 }
 
 export const mockProfiles = {
+  /** Sample data mode: no real reading; returns sample details so the flow can be tried. */
+  async extractResume(file: File): Promise<ResumeExtract> {
+    await mockDelay();
+    const name = file.name.replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\b(resume|cv)\b/gi, '').trim();
+    return {
+      fullName: name || null, mobile: null, email: null, experienceYrs: 4, ctcLpa: 9, expectedCtcLpa: 12, noticePeriod: '30 days',
+      currentCompany: 'Sample Technologies', location: 'Hyderabad', qualification: 'B.Tech', skills: null, yearOfPassing: 2020,
+      foundFields: [...(name ? ['fullName'] : []), 'experienceYrs', 'ctcLpa', 'expectedCtcLpa', 'noticePeriod', 'currentCompany', 'location', 'qualification'],
+      hasText: true,
+    };
+  },
   async list(requisitionId: number): Promise<CandidateProfile[]> {
     await mockDelay();
     visibleRequisition(requisitionId);

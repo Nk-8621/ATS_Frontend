@@ -1,3 +1,4 @@
+import { ROUND_STAGE_IDS, STAGE_NAME, STAGE_ORDER, stageStep } from '../../../constants/stages';
 /* In-memory stand-in for the Interview Pipeline API, used only when VITE_USE_MOCKS=true.
    Same rules as the API (scope, forward-only stages for recruiters, one interview per round). Lost on page reload. */
 import { isFutureDateTime } from '../../../helpers/dates';
@@ -6,12 +7,14 @@ import { ApiError } from '../../../models/api-error';
 import type { InterviewRound, PipelineItem, PipelineStage, SaveInterviewRequest } from '../../../models/common';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
-import { MOVE_BACK_HR_ONLY } from '../../../helpers/stageRules';
+import { isPairSwitch, MOVE_BACK_HR_ONLY } from '../../../helpers/stageRules';
 
-export const mockStages: PipelineStage[] = [
-  'Shortlisted', 'Schedule Interview', 'Interview Scheduled', 'Round 1', 'Round 2',
-  'HR Round', 'Selected', 'Offered', 'Joined', 'Rejected',
-].map((name, i) => ({ stageId: i + 1, name, isInterviewRound: i >= 3 && i <= 5 }));
+export const mockStages: PipelineStage[] = STAGE_ORDER.map((id) => ({
+  stageId: id,
+  name: STAGE_NAME[id],
+  isInterviewRound: ROUND_STAGE_IDS.includes(id),
+  sortOrder: stageStep(id),
+}));
 
 const stageName = (id: number) => mockStages.find((s) => s.stageId === id)?.name ?? 'Shortlisted';
 
@@ -77,8 +80,9 @@ export const mockPipeline = {
     const mine = visible();
     const chosen = applicationIds.map((id) => mine.find((i) => i.applicationId === id));
     if (chosen.some((c) => !c)) throw new ApiError(404, 'One or more selected candidates were not found in your pipeline.');
-    if (mockCurrentUser().role !== 'HR Manager' && chosen.some((c) => stageId < c!.stageId))
-      throw new ApiError(400, `${MOVE_BACK_HR_ONLY} Not moved: ${chosen.filter((c) => stageId < c!.stageId).map((c) => c!.candidateName).join(', ')}.`);
+    const blocked = (c: PipelineItem) => isPairSwitch(c.stageId, stageId) || stageStep(stageId) < stageStep(c.stageId);
+    if (mockCurrentUser().role !== 'HR Manager' && chosen.some((c) => blocked(c!)))
+      throw new ApiError(400, `${MOVE_BACK_HR_ONLY} Not moved: ${chosen.filter((c) => blocked(c!)).map((c) => c!.candidateName).join(', ')}.`);
     chosen.forEach((c) => {
       c!.stageId = stageId;
       c!.stageName = stageName(stageId);

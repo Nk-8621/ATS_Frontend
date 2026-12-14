@@ -7,6 +7,7 @@ export function Field({
   error,
   required,
   hint,
+  fromResume,
   children,
 }: {
   label: string;
@@ -15,13 +16,16 @@ export function Field({
   required?: boolean;
   /** Small help text shown under the field (e.g. allowed file types). */
   hint?: string;
+  /** Marks a value filled from the resume. */
+  fromResume?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={`field${error ? ' has-error' : ''}`}>
+    <div className={`field${error ? ' has-error' : ''}${fromResume ? ' filled-cv' : ''}`}>
       <label htmlFor={htmlFor}>
         {label}
         {required && <span className="er"> *</span>}
+        {fromResume && <span className="from-cv">From resume</span>}
       </label>
       {children}
       {hint && <span className="field-hint">{hint}</span>}

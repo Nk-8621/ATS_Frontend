@@ -481,12 +481,20 @@ a.st.warn:hover{text-decoration:underline}
 .chev{flex:1 1 0;min-width:0;position:relative;border:0;cursor:pointer;height:58px;padding:0 10px 0 24px;margin-left:-8px;text-align:left;display:flex;flex-direction:column;justify-content:center;background:#fff;color:var(--ink);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)}
 .chev:first-child{margin-left:0;padding-left:14px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);border-radius:8px 0 0 8px}
 .chev b{font-size:18px;font-weight:600;line-height:22px}
-.chev span{font-size:12px;color:var(--ink2);white-space:normal;line-height:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chev span{font-size:11.5px;color:var(--ink2);white-space:normal;line-height:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chev:hover{filter:brightness(.96)}
 .chev.t-gray{background:#F1F3F5}
 .chev.t-amber{background:#FFF4DE}.chev.t-amber b{color:#8A5300}
 .chev.t-blue{background:#E6F0FB}.chev.t-blue b{color:var(--brand)}
 .chev.t-vio{background:#F0ECFC}.chev.t-vio b{color:var(--vio)}
+.chev.pair{flex:2.4 1 0;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:0;cursor:default;padding-right:18px}
+.chev.pair:hover{filter:none}
+.chev-half{flex:1 1 0;min-width:0;border:0;background:transparent;color:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;justify-content:center;padding:0 4px 0 0;border-radius:6px}
+.chev-half.second{border-left:1px solid rgba(16,32,48,.14);padding-left:8px}
+.chev-half:hover{background:rgba(16,32,48,.05)}
+.chev-half.on b,.chev-half.on span{text-decoration:underline;text-underline-offset:3px}
+.chev.pair .chev-half b{font-size:18px;font-weight:600;line-height:22px}
+.chev.pair .chev-half span{font-size:11.5px;color:var(--ink2);line-height:14px;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .chev.t-teal{background:#E3F4F3}.chev.t-teal b{color:var(--teal)}
 .chev.t-ok{background:#E6F4EC}.chev.t-ok b{color:var(--ok)}
 .chev.zero b{color:var(--mu2)}
@@ -639,3 +647,35 @@ a.btn{text-decoration:none}
 .ic2.t-vio{background:#F0ECFC;color:var(--vio)}
 .reqtable td:first-child{white-space:normal;min-width:190px;max-width:260px}
 .reqtable td,.reqtable th{padding-left:10px;padding-right:10px}
+.sgrid td{vertical-align:middle}
+.sgrid .inline-sel{width:150px;max-width:none}
+.sgrid tr.busy{opacity:.6}
+.remark-in{width:100%;height:32px;border:1px solid #C9CED6;border-radius:var(--r);padding:0 10px;background:#fff}
+.remark-in:focus{border-color:var(--brand);outline:0;box-shadow:inset 0 -2px 0 var(--brand)}
+.cb-time{display:block;margin-top:4px;width:150px;height:28px;font-size:12px;border:1px solid #C9CED6;border-radius:var(--r);padding:0 6px}
+.sgrid td,.sgrid th{padding-left:10px;padding-right:10px}
+.sgrid td:nth-child(1),.sgrid td:nth-child(2){white-space:normal;max-width:200px}
+.sgrid .inline-sel,.sgrid .cb-time{width:134px}
+.sgrid td:nth-child(1){min-width:160px}.sgrid td:nth-child(2){min-width:190px}.sgrid td:last-child{width:28%}
+
+/* Add candidate: resume first, extract details */
+.fs-start{border:1px dashed #9DB7D6;background:#F5F9FD;border-radius:var(--r2);padding:14px 16px}
+.fs-note{margin:0 0 10px}
+.cv-acts{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}
+.cv-msg{margin-top:10px;padding:8px 12px;border-radius:var(--r);font-size:13px}
+.cv-msg.ok{background:var(--ok-bg);color:#0B5A2F}
+.cv-msg.warn{background:var(--warn-bg);color:#7A4A00}
+.cv-msg.err{background:var(--err-bg);color:var(--err)}
+.from-cv{margin-left:8px;font-size:11px;font-weight:600;color:#0E5BA8;background:var(--info-bg);border-radius:3px;padding:1px 6px;vertical-align:1px}
+.field.filled-cv input,.field.filled-cv select{background:#F7FAFE}
+.fs .f2 .full{grid-column:1/-1}
+.fs{border:0;margin:0 0 18px;padding:0;min-width:0}
+.fs.fs-start{border:1px dashed #9DB7D6;padding:14px 16px}
+.fs-t{float:left;width:100%;padding:0 0 8px;margin-bottom:10px;border-bottom:1px solid var(--line2);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.fs-t+*{clear:both}
+.fs .field{margin:0}
+.fs .f2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.fs .grp-in input{flex:1;min-width:0;border-radius:0}
+.fs .grp-in input:first-child{border-radius:var(--r) 0 0 var(--r)}
+.fs .grp-in input:last-child{border-radius:0 var(--r) var(--r) 0}
+.fs .grp-in .add+input:last-child{border-radius:0 var(--r) var(--r) 0}

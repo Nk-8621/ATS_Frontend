@@ -11,8 +11,10 @@ export const ROUND_DEFAULT: Record<number, { type: RoundType; duration: number }
   4: { type: 'Technical', duration: 45 },
   5: { type: 'Managerial', duration: 60 },
   6: { type: 'HR', duration: 30 },
+  12: { type: 'Client', duration: 45 },
+  13: { type: 'Client', duration: 60 },
 };
-export const ROUND_NAMES: Record<number, string> = { 4: 'Round 1', 5: 'Round 2', 6: 'HR Round' };
+export const ROUND_NAMES: Record<number, string> = { 4: 'Round 1', 12: 'Client Round 1', 5: 'Round 2', 13: 'Client Round 2', 6: 'HR Round' };
 export const DURATIONS = [30, 45, 60, 90];
 export const MODES: { mode: InterviewMode; icon: IconName; label: string }[] = [
   { mode: 'Online', icon: 'video', label: 'Video call' },

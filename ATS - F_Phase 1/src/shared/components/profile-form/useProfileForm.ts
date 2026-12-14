@@ -30,6 +30,11 @@ export function useProfileForm() {
   const [resume, setResume] = useState<File | null>(null);
   const [pan, setPan] = useState<File | null>(null);
   const [sources, setSources] = useState<CandidateSource[]>([]);
+  /** Fields filled from the resume (cleared for a field once the user edits it). */
+  const [extracted, setExtracted] = useState<Set<keyof ProfileFormValues>>(new Set());
+  /** Add candidate asks for the resume first; true once details were extracted or the user chose to type them. */
+  const [started, setStarted] = useState(false);
+  const [extracting, setExtracting] = useState(false);
   const resumeInput = useRef<HTMLInputElement>(null);
   const panInput = useRef<HTMLInputElement>(null);
 
@@ -40,6 +45,48 @@ export function useProfileForm() {
   const setField = (field: keyof ProfileFormValues, value: string) => {
     setValues((f) => ({ ...f, [field]: value }));
     setErrors((e) => ({ ...e, [field]: undefined }));
+    setExtracted((x) => {
+      if (!x.has(field)) return x;
+      const n = new Set(x);
+      n.delete(field);
+      return n;
+    });
+  };
+
+  /**
+   * Reads the chosen resume (PDF/DOCX) and fills the fields it finds; the user can edit every field afterwards.
+   * Returns how many fields were filled, or an error message.
+   */
+  const extractFromResume = async (): Promise<{ filled: number; hasText: boolean } | { error: string }> => {
+    if (!resume) return { error: 'Choose the resume first.' };
+    setExtracting(true);
+    try {
+      const r = await profilesService.extractResume(resume);
+      const map: [keyof ProfileFormValues, string | number | null][] = [
+        ['fullName', r.fullName],
+        ['mobile', r.mobile],
+        ['email', r.email],
+        ['experienceYrs', r.experienceYrs],
+        ['ctcLpa', r.ctcLpa],
+        ['expectedCtcLpa', r.expectedCtcLpa],
+        ['noticePeriod', r.noticePeriod],
+        ['currentCompany', r.currentCompany],
+        ['location', r.location],
+        ['qualification', r.qualification],
+        ['primarySkills', r.skills],
+        ['yearOfPassing', r.yearOfPassing],
+      ];
+      const found = map.filter(([, v]) => v != null && v !== '');
+      setValues((f) => ({ ...f, ...Object.fromEntries(found.map(([k, v]) => [k, String(v)])) }));
+      setErrors((e) => ({ ...e, ...Object.fromEntries(found.map(([k]) => [k, undefined])) }));
+      setExtracted(new Set(found.map(([k]) => k)));
+      setStarted(true);
+      return { filled: found.length, hasText: r.hasText };
+    } catch (err) {
+      return { error: err instanceof ApiError && err.fieldErrors.file?.[0] ? err.fieldErrors.file[0] : messageOf(err) };
+    } finally {
+      setExtracting(false);
+    }
   };
 
   const pick =
@@ -65,6 +112,8 @@ export function useProfileForm() {
     setErrors({});
     setResume(null);
     setPan(null);
+    setExtracted(new Set());
+    setStarted(false);
     if (resumeInput.current) resumeInput.current.value = '';
     if (panInput.current) panInput.current.value = '';
   };
@@ -141,6 +190,12 @@ export function useProfileForm() {
     onPickPan: pick('pan', PAN_EXTENSIONS, setPan),
     reset,
     loadProfile,
+    resumeFile: resume,
+    extracted,
+    started,
+    setStarted,
+    extracting,
+    extractFromResume,
     validate,
     save,
   };

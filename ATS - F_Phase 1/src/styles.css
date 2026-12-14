@@ -69,11 +69,31 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .sb-btn:hover:not(:disabled) { background: var(--suite2); color: #fff; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; height: 100%; border-right: 1px solid rgba(255, 255, 255, 0.12); margin-right: 8px; white-space: nowrap; }
 .brand b { font-weight: 600; font-size: 15px; }
+.brand-logo { width: 26px; height: 26px; border-radius: 6px; background: #fff; display: block; flex: none; }
 .brand span { color: #afc1d4; }
-.gsearch { flex: 0 1 400px; margin-left: 20px; height: 32px; border-radius: var(--r); background: #2a4561; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #c2d0de; }
+.gsearch-wrap { position: relative; flex: 0 1 440px; margin-left: 20px; min-width: 0; }
+.gsearch { height: 32px; border-radius: var(--r); background: #2a4561; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #c2d0de; }
 .gsearch input { border: 0; outline: 0; background: transparent; flex: 1; min-width: 0; color: #fff; padding: 0; width: auto; }
 .gsearch input:disabled { background: transparent; cursor: not-allowed; }
 .gsearch input::placeholder { color: #aebfd0; }
+.gsearch:focus-within { background: #fff; color: var(--ink2, #5c6a79); box-shadow: var(--ring); }
+.gsearch:focus-within input { color: var(--ink, #1b2733); }
+.gsearch input:focus, .gsearch input:focus-visible { box-shadow: none; border: 0; padding: 0; }
+.gs-kbd { font: inherit; font-size: 11px; color: #aebfd0; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 4px; padding: 0 5px; line-height: 18px; white-space: nowrap; }
+.gsearch:focus-within .gs-kbd { color: #8a97a5; border-color: #d5dbe2; }
+.gs-clear { border: 0; background: transparent; color: inherit; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; cursor: pointer; padding: 0; }
+.gs-clear:hover { background: rgba(0, 0, 0, 0.06); }
+.gs-panel { position: absolute; top: 38px; left: 0; right: 0; min-width: 380px; max-height: 70vh; overflow: auto; background: #fff; color: var(--ink, #1b2733); border: 1px solid #d5dbe2; border-radius: 8px; box-shadow: 0 8px 24px rgba(16, 32, 48, 0.18); padding: 6px 0; z-index: 30; }
+.gs-panel ul { list-style: none; margin: 0; padding: 0; }
+.gs-h { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7886; padding: 8px 14px 4px; }
+.gs-hit { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 14px; border: 0; background: transparent; text-align: left; cursor: pointer; color: #5c6a79; }
+.gs-hit.on { background: #eef4fb; }
+.gs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gs-main b { font-weight: 600; color: var(--ink, #1b2733); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-main small { font-size: 12px; color: #6b7886; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-tag { font-size: 11.5px; color: #44515e; background: #f0f2f5; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+.gs-msg { padding: 12px 14px; color: #6b7886; }
+.gs-foot { border-top: 1px solid #eceff2; margin-top: 6px; padding: 6px 14px 2px; font-size: 11.5px; color: #8a97a5; }
 .suite .sp { flex: 1; }
 .proto-chip { font-size: 11.5px; color: #afc1d4; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; padding: 1px 8px; margin-right: 6px; white-space: nowrap; }
 .rolechip { display: flex; align-items: center; margin-right: 4px; }
@@ -97,8 +117,16 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .lnav.col .nv span, .lnav.col .nv .soon, .lnav.col .nv-h, .lnav.col .legend-foot { display: none; }
 .legend-foot { margin-top: auto; padding: 10px 16px 14px; font-size: 12px; color: var(--mu); display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; }
 .page { flex: 1; min-width: 0; padding-bottom: 32px; }
-.page > :not(.ph):not(.cbar) { margin-left: 24px; margin-right: 24px; }
-.page > .ph + * { margin-top: 16px; }
+.page > :not(.ph):not(.cbar):not(.freeze) { margin-left: 24px; margin-right: 24px; }
+.page > .ph + *, .page > .freeze + * { margin-top: 16px; }
+/* Frozen page header + toolbar: stays under the suite bar while the data scrolls (FreezeTop). */
+.page:has(> .freeze) { padding-bottom: 16px; }
+.freeze { position: sticky; top: 48px; z-index: 12; background: #fff; box-shadow: 0 1px 0 var(--line), 0 2px 6px rgba(16, 32, 48, 0.06); }
+/* Under a frozen header the page's main table scrolls inside its own box (FreezeTop sets the box height to fit the
+   window), so its column headings stay at the top of the box and wide tables still scroll sideways. */
+.page:has(> .freeze) .ivpad > .sec:has(> table.dg),
+.page:has(> .freeze) .ivpad > .sec > :has(> table.dg) { overflow: auto; }
+.page:has(> .freeze) .ivpad > .sec:has(> * > table.dg) { overflow: visible; }
 
 /* ---------- Later-phase (Planned) features: visible, dimmed, never clickable ---------- */
 .planned { opacity: 0.55; cursor: not-allowed !important; }
@@ -320,7 +348,7 @@ select.auto { width: auto; }
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1100px) {
-  .gsearch, .brand span { display: none; }
+  .gsearch-wrap, .brand span { display: none; }
 }
 @media (max-width: 760px) {
   .lnav { display: none; }

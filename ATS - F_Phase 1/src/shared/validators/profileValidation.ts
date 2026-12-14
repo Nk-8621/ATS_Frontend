@@ -10,6 +10,8 @@ export const PROFILE_LIMITS = {
   ctcMax: 9999.99,
   currentCompany: 150,
   noticePeriod: 30,
+  skills: 300,
+  yearOfPassingMin: 1970,
 } as const;
 
 export const RESUME_EXTENSIONS = ['.pdf', '.doc', '.docx'] as const;
@@ -28,6 +30,12 @@ export interface ProfileFormValues {
   currentCompany: string;
   expectedCtcLpa: string;
   noticePeriod: string;
+  relevantExperienceYrs: string;
+  primarySkills: string;
+  secondarySkills: string;
+  preferredLocation: string;
+  alternateMobile: string;
+  yearOfPassing: string;
 }
 
 export type ProfileFormErrors = Partial<Record<keyof ProfileFormValues | 'resume' | 'pan', string>>;
@@ -44,6 +52,12 @@ export const emptyProfileForm: ProfileFormValues = {
   currentCompany: '',
   expectedCtcLpa: '',
   noticePeriod: '',
+  relevantExperienceYrs: '',
+  primarySkills: '',
+  secondarySkills: '',
+  preferredLocation: '',
+  alternateMobile: '',
+  yearOfPassing: '',
 };
 
 /** "+91 98480 12345", "098480-12345" and "9848012345" all become "9848012345". Returns null if not valid. */
@@ -98,6 +112,26 @@ export function validateProfile(values: ProfileFormValues): ProfileFormErrors {
   if (values.noticePeriod.trim().length > PROFILE_LIMITS.noticePeriod)
     errors.noticePeriod = `Keep the notice period under ${PROFILE_LIMITS.noticePeriod} characters.`;
 
+  const rel = toNumber(values.relevantExperienceYrs);
+  if (rel !== null) {
+    if (Number.isNaN(rel) || rel < 0 || rel > PROFILE_LIMITS.experienceMax)
+      errors.relevantExperienceYrs = `Relevant experience must be between 0 and ${PROFILE_LIMITS.experienceMax} years.`;
+    else if (exp !== null && !Number.isNaN(exp) && rel > exp) errors.relevantExperienceYrs = 'Relevant experience cannot be more than total experience.';
+  }
+  if (values.primarySkills.trim().length > PROFILE_LIMITS.skills) errors.primarySkills = `Keep the primary skills under ${PROFILE_LIMITS.skills} characters.`;
+  if (values.secondarySkills.trim().length > PROFILE_LIMITS.skills) errors.secondarySkills = `Keep the secondary skills under ${PROFILE_LIMITS.skills} characters.`;
+  if (values.preferredLocation.trim().length > PROFILE_LIMITS.location)
+    errors.preferredLocation = `Keep the preferred location under ${PROFILE_LIMITS.location} characters.`;
+  if (values.alternateMobile.trim()) {
+    const alt = normalizeMobile(values.alternateMobile);
+    if (!alt) errors.alternateMobile = 'Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.';
+    else if (alt === normalizeMobile(values.mobile)) errors.alternateMobile = 'The alternate number must be different from the mobile number.';
+  }
+  const maxYear = new Date().getFullYear() + 1;
+  const yop = toNumber(values.yearOfPassing);
+  if (yop !== null && (Number.isNaN(yop) || !Number.isInteger(yop) || yop < PROFILE_LIMITS.yearOfPassingMin || yop > maxYear))
+    errors.yearOfPassing = `Enter a year between ${PROFILE_LIMITS.yearOfPassingMin} and ${maxYear}.`;
+
   if (values.location.trim().length > PROFILE_LIMITS.location) errors.location = `Keep the location under ${PROFILE_LIMITS.location} characters.`;
   if (values.qualification.trim().length > PROFILE_LIMITS.qualification)
     errors.qualification = `Keep the qualification under ${PROFILE_LIMITS.qualification} characters.`;
@@ -120,6 +154,12 @@ export function toProfileRequest(values: ProfileFormValues): SaveProfileRequest 
     currentCompany: text(values.currentCompany),
     expectedCtcLpa: values.expectedCtcLpa.trim() ? Math.round(Number(values.expectedCtcLpa) * 100) / 100 : null,
     noticePeriod: text(values.noticePeriod),
+    relevantExperienceYrs: values.relevantExperienceYrs.trim() ? Math.round(Number(values.relevantExperienceYrs) * 10) / 10 : null,
+    primarySkills: text(values.primarySkills),
+    secondarySkills: text(values.secondarySkills),
+    preferredLocation: text(values.preferredLocation),
+    alternateMobile: values.alternateMobile.trim() ? (normalizeMobile(values.alternateMobile) ?? values.alternateMobile.trim()) : null,
+    yearOfPassing: values.yearOfPassing.trim() ? Number(values.yearOfPassing) : null,
   };
 }
 
@@ -137,5 +177,11 @@ export function toProfileForm(p: CandidateProfile): ProfileFormValues {
     currentCompany: p.currentCompany ?? '',
     expectedCtcLpa: p.expectedCtcLpa == null ? '' : String(p.expectedCtcLpa),
     noticePeriod: p.noticePeriod ?? '',
+    relevantExperienceYrs: p.relevantExperienceYrs == null ? '' : String(p.relevantExperienceYrs),
+    primarySkills: p.primarySkills ?? '',
+    secondarySkills: p.secondarySkills ?? '',
+    preferredLocation: p.preferredLocation ?? '',
+    alternateMobile: p.alternateMobile ?? '',
+    yearOfPassing: p.yearOfPassing == null ? '' : String(p.yearOfPassing),
   };
 }

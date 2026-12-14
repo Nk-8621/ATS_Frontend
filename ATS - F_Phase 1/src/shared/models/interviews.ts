@@ -138,6 +138,8 @@ export interface SchedulableCandidate {
   clientName: string | null;
   stageName: string;
   nextStageId: number;
+  /** Rounds that can be booked as the next step (e.g. Round 1 and Client Round 1). Absent in sample-data mode. */
+  nextStageIds?: number[];
   nextRoundName: string;
   lastRoundSummary: string | null;
   mobile: string;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isInInterview } from '../../shared/constants/stages';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActionMenu, type MenuAction } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -18,6 +19,7 @@ import ProfilesPanel from './ProfilesPanel';
 import StatusTrackerPanel from './StatusTrackerPanel';
 import { EditRequisitionPanel, TimelineList } from './RequisitionExtras';
 import { daysOpen, ReqStatus } from './RequisitionsPage';
+import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 import { environment } from '../../environments/environment';
 
 /*
@@ -34,7 +36,7 @@ const rejected = (c: CandidateListItem) => c.screeningStatus === 'Rejected' || c
 const STEPS: [string, (c: CandidateListItem) => boolean][] = [
   ['Screening', (c) => c.screeningStatus === 'Pending'],
   ['Shortlisted', (c) => c.screeningStatus === 'Shortlisted' && c.stageId === 1],
-  ['Interviews', (c) => c.screeningStatus === 'Shortlisted' && c.stageId !== null && c.stageId >= 2 && c.stageId <= 6],
+  ['Interviews', (c) => c.screeningStatus === 'Shortlisted' && (c.stageId === 2 || isInInterview(c.stageId))],
   ['Offer', (c) => c.stageId === 7 || c.stageId === 8],
   ['Joined', (c) => c.stageId === 9],
 ];
@@ -74,6 +76,8 @@ export default function RequisitionPage() {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [trackerKey, setTrackerKey] = useState(0);
+  const [adding, setAdding] = useState(params.get('add') === '1');
+  const [profilesKey, setProfilesKey] = useState(0); // remount the Profiles tab after adding from the header
 
   const load = useCallback(async () => {
     setError(null);
@@ -162,7 +166,7 @@ export default function RequisitionPage() {
     ['Profiles', cands.length],
     ['Called', cands.filter((c) => c.callStatus !== 'Not called').length],
     ['Shortlisted', cands.filter((c) => c.screeningStatus === 'Shortlisted').length],
-    ['In interview', cands.filter((c) => c.stageId !== null && c.stageId >= 3 && c.stageId <= 6).length],
+    ['In interview', cands.filter((c) => isInInterview(c.stageId)).length],
     ['Selected', cands.filter((c) => c.stageId === 7).length],
     ['Offered', cands.filter((c) => c.stageId === 8).length],
     ['Joined', filled],
@@ -193,7 +197,7 @@ export default function RequisitionPage() {
                 <Icon name="pencil" size={15} />
                 Edit
               </button>
-              <button type="button" className="btn" onClick={() => setParams({ tab: 'profiles', add: String(Date.now()) }, { replace: true })}>
+              <button type="button" className="btn" onClick={() => setAdding(true)}>
                 <Icon name="user-plus" size={15} />
                 Add candidate
               </button>
@@ -394,10 +398,9 @@ export default function RequisitionPage() {
       {tab === 'profiles' && (
         <div className="ivpad">
           <ProfilesPanel
-            key={params.get('add') ?? 'list'}
+            key={`p${profilesKey}`}
             requisition={req}
             embedded
-            startAdding={!!params.get('add') && !closed}
             onSaved={() => {
               setTrackerKey((k) => k + 1);
               void load();
@@ -521,6 +524,18 @@ export default function RequisitionPage() {
         </div>
       )}
 
+      {adding && !closed && (
+        <AddCandidatePanel
+          requisitionId={req.requisitionId}
+          onClose={() => setAdding(false)}
+          onAdded={(saved, another) => {
+            setTrackerKey((k) => k + 1);
+            setProfilesKey((k) => k + 1);
+            void load();
+            if (!another) navigate(`/candidates/${saved.applicationId}`);
+          }}
+        />
+      )}
       {editing && (
         <EditRequisitionPanel
           requisition={req}

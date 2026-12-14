@@ -6,6 +6,7 @@ import { Banner } from '../../shared/components/banner/Banner';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
+import { FreezeTop } from '../../shared/components/freeze-top/FreezeTop';
 import { Pill } from '../../shared/components/pill/Pill';
 import { PlannedButton } from '../../shared/components/planned/Planned';
 import { useToast } from '../../shared/components/toast/Toast';
@@ -188,33 +189,35 @@ export default function InterviewsPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Interviews"
-        crumbs={[{ label: 'Recruiting' }, { label: 'Interviews' }]}
-        subtitle={isHr ? 'All recruiters' : 'Your candidates'}
-        actions={
-          <>
-            <PlannedButton icon="refresh" variant="btn">
-              Calendar sync
-            </PlannedButton>
-            <button type="button" className="btn" onClick={() => setAction({ kind: 'schedule' })}>
-              <Icon name="calendar-plus" size={15} />
-              Schedule interview
-            </button>
-          </>
-        }
-        tabs={
-          <div className="pivots" role="tablist">
-            {tabs.map(([k, l, c]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} className={`pv${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
-                {l}
-                {!!c && <span className="ct num warnct">{c}</span>}
+      <FreezeTop>
+        <PageHeader
+          title="Interviews"
+          crumbs={[{ label: 'Recruiting' }, { label: 'Interviews' }]}
+          subtitle={isHr ? 'All recruiters' : 'Your candidates'}
+          actions={
+            <>
+              <PlannedButton icon="refresh" variant="btn">
+                Calendar sync
+              </PlannedButton>
+              <button type="button" className="btn" onClick={() => setAction({ kind: 'schedule' })}>
+                <Icon name="calendar-plus" size={15} />
+                Schedule interview
               </button>
-            ))}
-          </div>
-        }
-      />
-      {tab !== 'panel' && filterBar(tab !== 'cal')}
+            </>
+          }
+          tabs={
+            <div className="pivots" role="tablist">
+              {tabs.map(([k, l, c]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} className={`pv${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>
+                  {l}
+                  {!!c && <span className="ct num warnct">{c}</span>}
+                </button>
+              ))}
+            </div>
+          }
+        />
+        {tab !== 'panel' && filterBar(tab !== 'cal')}
+      </FreezeTop>
       <div className="ivpad">
         {error && <Banner kind="error">{error}</Banner>}
         {loading ? (

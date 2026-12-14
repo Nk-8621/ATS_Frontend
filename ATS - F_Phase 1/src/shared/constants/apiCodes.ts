@@ -59,6 +59,7 @@ export const apis = {
   kpiTargets: '/kpis/targets',
   dashboard: '/dashboard',
   navCounts: '/nav-counts',
+  resumeExtract: '/resume-extract',
   reports: '/reports',
   requisition: (requisitionId: number) => `/requisitions/${requisitionId}`,
   requisitionTimeline: (requisitionId: number) => `/requisitions/${requisitionId}/timeline`,

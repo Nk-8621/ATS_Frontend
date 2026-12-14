@@ -7,10 +7,12 @@ import { ApiError } from '../../shared/models/api-error';
 import type { PipelineItem, PipelineStage } from '../../shared/models/common';
 import { pipelineService } from '../../shared/services/api/pipeline.service';
 
-/** Interview rounds that have a date/time and feedback (PipelineStages 4, 5, 6). */
+/** Interview rounds that have a date/time and feedback (PipelineStages 4, 12, 5, 13, 6). */
 const ROUNDS = [
   { stageId: 4, name: 'Round 1' },
+  { stageId: 12, name: 'Client Round 1' },
   { stageId: 5, name: 'Round 2' },
+  { stageId: 13, name: 'Client Round 2' },
   { stageId: 6, name: 'HR Round' },
 ];
 const FEEDBACK_MAX = 2000;

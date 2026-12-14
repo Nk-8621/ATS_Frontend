@@ -61,6 +61,42 @@ describe('toProfileRequest', () => {
       currentCompany: null,
       expectedCtcLpa: null,
       noticePeriod: null,
+      relevantExperienceYrs: null,
+      primarySkills: null,
+      secondarySkills: null,
+      preferredLocation: null,
+      alternateMobile: null,
+      yearOfPassing: null,
     });
+  });
+
+  it('sends the extra fields cleaned', () => {
+    const r = toProfileRequest({
+      ...valid,
+      relevantExperienceYrs: '2.25',
+      primarySkills: ' SAP HCM, Payroll ',
+      alternateMobile: '+91 91234 56780',
+      yearOfPassing: '2018',
+    });
+    expect(r.relevantExperienceYrs).toBe(2.3);
+    expect(r.primarySkills).toBe('SAP HCM, Payroll');
+    expect(r.alternateMobile).toBe('9123456780');
+    expect(r.yearOfPassing).toBe(2018);
+  });
+});
+
+describe('validateProfile · extra fields', () => {
+  it('relevant experience cannot be more than total', () => {
+    expect(validateProfile({ ...valid, relevantExperienceYrs: '9' }).relevantExperienceYrs).toMatch(/more than total/);
+    expect(validateProfile({ ...valid, relevantExperienceYrs: '2' }).relevantExperienceYrs).toBeUndefined();
+  });
+  it('alternate number must be valid and different', () => {
+    expect(validateProfile({ ...valid, alternateMobile: '12345' }).alternateMobile).toBeDefined();
+    expect(validateProfile({ ...valid, alternateMobile: valid.mobile }).alternateMobile).toMatch(/different/);
+    expect(validateProfile({ ...valid, alternateMobile: '' }).alternateMobile).toBeUndefined();
+  });
+  it('year of passing is a sensible year', () => {
+    expect(validateProfile({ ...valid, yearOfPassing: '1950' }).yearOfPassing).toBeDefined();
+    expect(validateProfile({ ...valid, yearOfPassing: '2019' }).yearOfPassing).toBeUndefined();
   });
 });

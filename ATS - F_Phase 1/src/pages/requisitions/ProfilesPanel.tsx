@@ -5,7 +5,8 @@ import { DocumentViewer } from '../../shared/components/document-viewer/Document
 import { Icon } from '../../shared/components/icon/Icon';
 import { EmptyState } from '../../shared/components/empty-state/EmptyState';
 import { Loading } from '../../shared/components/loading/Loading';
-import { Modal } from '../../shared/components/modal/Modal';
+import { SidePanel } from '../../shared/components/side-panel/SidePanel';
+import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 import { ProfileFormFields } from '../../shared/components/profile-form/ProfileFormFields';
 import { useProfileForm } from '../../shared/components/profile-form/useProfileForm';
 import { environment } from '../../environments/environment';
@@ -140,10 +141,12 @@ export default function ProfilesPanel({
     form.reset();
   }
 
+  // Adding uses the Add candidate panel (resume first, Extract details); this form is for editing.
+  const [addingNew, setAddingNew] = useState(false);
   const openAdd = () => {
     resetForm();
     setNotice(null);
-    setFormOpen(true);
+    setAddingNew(true);
   };
 
   // Add candidate from the requisitions list opens the form straight away (once).
@@ -335,36 +338,44 @@ export default function ProfilesPanel({
         />
       )}
 
-      {formOpen && (
-        <Modal
-          title={editing ? `Update profile · ${editing.fullName}` : `Add profile · ${requisition.reqCode} ${requisition.title}`}
+      {addingNew && (
+        <AddCandidatePanel
+          requisitionId={requisitionId}
+          onClose={() => setAddingNew(false)}
+          onAdded={(saved, another) => {
+            setProfiles((list) => [saved, ...list]);
+            setHighlightId(saved.candidateId);
+            onSaved?.();
+            if (!another) {
+              setAddingNew(false);
+              setNotice({ kind: 'success', text: `${saved.fullName} added to ${requisition.reqCode}.` });
+            }
+          }}
+        />
+      )}
+
+      {formOpen && editing && (
+        <SidePanel
+          title={`Edit profile · ${editing.fullName}`}
+          subtitle="Changes apply to every requisition this candidate is on."
           onClose={resetForm}
-          closeDisabled={saving}
+          busy={saving}
+          wide
+          footer={
+            <button type="submit" form="pf-edit" className="btn" disabled={saving}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+          }
         >
-          <form onSubmit={(e) => void onSubmit(e)} noValidate>
+          <form id="pf-edit" onSubmit={(e) => void onSubmit(e)} noValidate>
             {formNotice && (
               <Banner kind="error" onClose={() => setFormNotice(null)}>
                 {formNotice}
               </Banner>
             )}
-            <ProfileFormFields form={form} />
-
-            <p className="mu">
-              {editing
-                ? `${editing.resume ? `Resume: ${editing.resume.fileName}. ` : ''}${editing.pan ? `PAN: ${editing.pan.fileName}. ` : ''}Choose a new file only to replace it.`
-                : 'A mobile number or email that is already in the ATS is blocked.'}{' '}
-              CTC is required when experience is more than 0.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="btn o" disabled={saving} onClick={resetForm}>
-                Cancel
-              </button>
-              <button type="submit" className="btn" disabled={saving}>
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to requisition'}
-              </button>
-            </div>
+            <ProfileFormFields form={form} current={{ resume: editing.resume?.fileName, pan: editing.pan?.fileName }} />
           </form>
-        </Modal>
+        </SidePanel>
       )}
     </section>
   );

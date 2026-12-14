@@ -11,7 +11,6 @@ import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
-import CallConsole from './CallConsole';
 
 const PAGE_SIZE = 10;
 
@@ -37,13 +36,7 @@ const initialEditForm: EditForm = {
   callbackAt: '',
 };
 
-/** Call console (default) or this grid ("Grid edit"). */
 const ScreeningCalling = () => {
-  const [mode, setMode] = useState<'console' | 'grid'>('console');
-  return mode === 'console' ? <CallConsole onGrid={() => setMode('grid')} /> : <ScreeningGrid onConsole={() => setMode('console')} />;
-};
-
-const ScreeningGrid = ({ onConsole }: { onConsole: () => void }) => {
   const [screeningData, setScreeningData] = useState<ScreeningResponse[]>([]);
   const { user: currentUser } = useCurrentUser();
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
@@ -245,18 +238,7 @@ const ScreeningGrid = ({ onConsole }: { onConsole: () => void }) => {
         )
       }
       actions={
-        <>
-        <div className="seg" aria-label="View">
-          <button type="button" onClick={onConsole}>
-            <Icon name="phone" size={15} />
-            Call console
-          </button>
-          <button type="button" className="on" aria-pressed="true">
-            <Icon name="list-checks" size={15} />
-            Grid edit
-          </button>
-        </div>
-        {isHRManager && (
+        isHRManager && (
           <div className="filter">
             <label htmlFor="sc-rec">Recruiter</label>
             <select id="sc-rec" value={selectedRecruiterId} onChange={e => handleRecruiterChange(e.target.value)}>
@@ -268,8 +250,7 @@ const ScreeningGrid = ({ onConsole }: { onConsole: () => void }) => {
               ))}
             </select>
           </div>
-        )}
-        </>
+        )
       }
     />
   );

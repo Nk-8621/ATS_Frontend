@@ -7,6 +7,7 @@ import { insightsService } from '../../services/api/insights.service';
 import { useCurrentUser } from '../../services/common/CurrentUserContext';
 import { Avatar } from '../avatar/Avatar';
 import DevUserSwitcher from '../dev-user-switcher/DevUserSwitcher';
+import { GlobalSearch } from './GlobalSearch';
 import { Icon } from '../icon/Icon';
 import { PlannedChip, PLANNED_TIP } from '../planned/Planned';
 
@@ -38,18 +39,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Icon name="menu" size={20} />
         </button>
         <div className="brand">
-          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-            <rect width="22" height="22" rx="5" fill="#0F6CBD" />
-            <path d="M15.6 7.2A5.4 5.4 0 1 0 15.6 14.8" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-          </svg>
+          <img className="brand-logo" src="/carbynetech-logo.png" alt="" width={26} height={26} />
           <b>CarbyneTech</b>
-          <span>Talent Acquisition</span>
+          <span>Recruit</span>
         </div>
-        <label className="gsearch planned" title={PLANNED_TIP}>
-          <Icon name="search" />
-          <input placeholder="Search candidates, requisitions" disabled aria-label="Search (planned)" />
-          <PlannedChip />
-        </label>
+        <GlobalSearch />
         <span className="sp" />
         {environment.useMocks && <span className="proto-chip">Sample data mode</span>}
         <div className="rolechip">

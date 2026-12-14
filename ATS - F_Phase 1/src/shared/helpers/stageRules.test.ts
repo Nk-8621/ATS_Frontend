@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBackwardStage } from './stageRules';
+import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, stageBlockReason } from './stageRules';
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((stageId) => ({ stageId })); // Shortlisted … Joined, Rejected
 
@@ -14,5 +14,29 @@ describe('forward-only stages', () => {
     expect(isBackwardStage(stages, 6, 5)).toBe(true);
     expect(isBackwardStage(stages, 9, 1)).toBe(true);
     expect(isBackwardStage(stages, 10, 4)).toBe(true);
+  });
+});
+
+describe('paired client stages', () => {
+  // Interview Scheduled / Client Submitted, Round 1 / Client Round 1, Round 2 / Client Round 2 share a step.
+  const withClient = [1, 2, 3, 11, 4, 12, 5, 13, 6, 7, 8, 9, 10].map((stageId) => ({ stageId }));
+
+  it('a client stage is at the same step as its pair', () => {
+    expect(isBackwardStage(withClient, 3, 11)).toBe(false);
+    expect(isBackwardStage(withClient, 11, 3)).toBe(false);
+    expect(isBackwardStage(withClient, 11, 4)).toBe(false); // Client Submitted -> Round 1 is forward
+    expect(isBackwardStage(withClient, 12, 5)).toBe(false); // pairs are independent
+    expect(isBackwardStage(withClient, 13, 4)).toBe(true); // Client Round 2 -> Round 1 is back
+    expect(isBackwardStage(withClient, 7, 12)).toBe(true);
+  });
+
+  it('switching inside a pair is blocked for recruiters only', () => {
+    expect(isPairSwitch(4, 12)).toBe(true);
+    expect(isPairSwitch(11, 3)).toBe(true);
+    expect(isPairSwitch(4, 13)).toBe(false);
+    expect(stageBlockReason(withClient, false, 4, 12)).toMatch(/Only the HR Manager can switch/);
+    expect(stageBlockReason(withClient, true, 4, 12)).toBeNull();
+    expect(stageBlockReason(withClient, false, 12, 5)).toBeNull();
+    expect(stageBlockReason(withClient, false, 5, 4)).toBe(MOVE_BACK_HR_ONLY);
   });
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isInInterview, isInterviewPhase } from '../../shared/constants/stages';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -6,6 +7,7 @@ import { Banner } from '../../shared/components/banner/Banner';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
+import { FreezeTop } from '../../shared/components/freeze-top/FreezeTop';
 import { Pill, type PillTone } from '../../shared/components/pill/Pill';
 import { PlannedButton } from '../../shared/components/planned/Planned';
 import { formatDate } from '../../shared/helpers/dates';
@@ -18,6 +20,7 @@ import { useCurrentUser } from '../../shared/services/common/CurrentUserContext'
 import { InterviewActionHost, type IvAction } from '../interviews/InterviewActions';
 import { errorText } from '../interviews/interviewUi';
 import { nextAction } from '../requisitions/RequisitionPage';
+import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 
 /*
   Candidates: everyone on the user's requisitions (HR Manager: all), grouped by where they are in the process.
@@ -52,6 +55,7 @@ export default function CandidatesPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [items, setItems] = useState<CandidateListItem[]>([]);
+  const [adding, setAdding] = useState(false);
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
   const [recruiters, setRecruiters] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,57 +99,59 @@ export default function CandidatesPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Candidates"
-        crumbs={[{ label: 'Recruiting' }, { label: 'Candidates' }]}
-        subtitle={isHr ? 'All recruiters' : 'Your requisitions'}
-        actions={
-          <>
-            <PlannedButton icon="upload" variant="btn">
-              Bulk upload (CSV)
-            </PlannedButton>
-            <button type="button" className="btn" onClick={() => navigate('/add-candidate')}>
-              <Icon name="user-plus" size={15} />
-              Add candidate
-            </button>
-          </>
-        }
-        tabs={
-          <div className="pivots" role="tablist">
-            {PIVOTS.map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
-                {l}
-                <span className="ct num">{count(k)}</span>
+      <FreezeTop>
+        <PageHeader
+          title="Candidates"
+          crumbs={[{ label: 'Recruiting' }, { label: 'Candidates' }]}
+          subtitle={isHr ? 'All recruiters' : 'Your requisitions'}
+          actions={
+            <>
+              <PlannedButton icon="upload" variant="btn">
+                Bulk upload (CSV)
+              </PlannedButton>
+              <button type="button" className="btn" onClick={() => setAdding(true)}>
+                <Icon name="user-plus" size={15} />
+                Add candidate
               </button>
-            ))}
-          </div>
-        }
-      />
-      <div className="cbar">
-        <span className="mu" style={{ paddingLeft: 6 }}>
-          <Icon name="list-filter" size={15} />
-        </span>
-        {isHr && (
-          <select className="fsel" aria-label="Recruiter" value={recruiter} onChange={(e) => { setRecruiter(e.target.value); setReq(''); }}>
-            <option value="">All recruiters</option>
-            {recruiters.map((r) => (
-              <option key={r.userId} value={r.userId}>
-                {r.fullName}
+            </>
+          }
+          tabs={
+            <div className="pivots" role="tablist">
+              {PIVOTS.map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
+                  {l}
+                  <span className="ct num">{count(k)}</span>
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <div className="cbar">
+          <span className="mu" style={{ paddingLeft: 6 }}>
+            <Icon name="list-filter" size={15} />
+          </span>
+          {isHr && (
+            <select className="fsel" aria-label="Recruiter" value={recruiter} onChange={(e) => { setRecruiter(e.target.value); setReq(''); }}>
+              <option value="">All recruiters</option>
+              {recruiters.map((r) => (
+                <option key={r.userId} value={r.userId}>
+                  {r.fullName}
+                </option>
+              ))}
+            </select>
+          )}
+          <select className="fsel" aria-label="Requisition" value={req} onChange={(e) => setReq(e.target.value)}>
+            <option value="">All requisitions</option>
+            {reqOptions.map((r) => (
+              <option key={r.requisitionId} value={r.requisitionId}>
+                {r.reqCode} · {r.title}
               </option>
             ))}
           </select>
-        )}
-        <select className="fsel" aria-label="Requisition" value={req} onChange={(e) => setReq(e.target.value)}>
-          <option value="">All requisitions</option>
-          {reqOptions.map((r) => (
-            <option key={r.requisitionId} value={r.requisitionId}>
-              {r.reqCode} · {r.title}
-            </option>
-          ))}
-        </select>
-        <div className="sp" />
-        <input className="fsel" type="search" placeholder="Search name, mobile, email, company" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+          <div className="sp" />
+          <input className="fsel" type="search" placeholder="Search name, mobile, email, company" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </FreezeTop>
       <div className="ivpad">
         {error && <Banner kind="error">{error}</Banner>}
         {loading ? (
@@ -170,7 +176,7 @@ export default function CandidatesPage() {
                 </thead>
                 <tbody>
                   {shown.map((c) => {
-                    const canSchedule = c.screeningStatus === 'Shortlisted' && c.stageId !== null && c.stageId <= 6;
+                    const canSchedule = c.screeningStatus === 'Shortlisted' && isInterviewPhase(c.stageId);
                     return (
                       <tr key={c.applicationId} className="r">
                         <td>
@@ -211,7 +217,7 @@ export default function CandidatesPage() {
                         <td>
                           {(() => {
                             const a = nextAction(c);
-                            if (!a && c.stageId !== null && c.stageId >= 3 && c.stageId <= 6 && c.screeningStatus === 'Shortlisted')
+                            if (!a && isInInterview(c.stageId) && c.screeningStatus === 'Shortlisted')
                               return (
                                 <span className="ns ns-info">
                                   <Icon name="calendar-clock" size={14} />
@@ -265,6 +271,14 @@ export default function CandidatesPage() {
         )}
       </div>
       <InterviewActionHost action={action} onClose={() => setAction(null)} onDone={(d) => navigate(`/interviews/${d.interviewId}`)} />
+      {adding && (
+        <AddCandidatePanel
+          onClose={() => setAdding(false)}
+          onAdded={(saved, another) => {
+            if (!another) navigate(`/candidates/${saved.applicationId}`);
+          }}
+        />
+      )}
     </div>
   );
 }

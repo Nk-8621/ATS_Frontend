@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { STAGE_ID_BY_NAME, stageStep } from '../../shared/constants/stages';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -46,9 +47,10 @@ const EVENT_ICON: Record<string, IconName> = {
   Feedback: 'message',
 };
 /** Stage after a "Further round" decision (Round 1 → Round 2, Round 2 → HR Round). */
-const NEXT_STAGE: Record<number, [number, string]> = { 4: [5, 'Round 2'], 5: [6, 'HR Round'] };
-const STAGE_ORDER = ['Shortlisted', 'Schedule Interview', 'Interview Scheduled', 'Round 1', 'Round 2', 'HR Round', 'Selected', 'Offered', 'Joined', 'Rejected'];
-const stageIndex = (s: string | null) => (s ? STAGE_ORDER.indexOf(s) : -1);
+/** After a "Further round" result: the next round stage, staying on the client path after a client round. */
+const NEXT_STAGE: Record<number, [number, string]> = { 4: [5, 'Round 2'], 12: [13, 'Client Round 2'], 5: [6, 'HR Round'], 13: [6, 'HR Round'] };
+/** Pipeline step of a stage name (paired stages share a step); -1 when unknown. */
+const stageIndex = (s: string | null) => (s && STAGE_ID_BY_NAME[s] ? stageStep(STAGE_ID_BY_NAME[s]) : -1);
 
 export default function InterviewDetailsPage() {
   const { interviewId } = useParams();

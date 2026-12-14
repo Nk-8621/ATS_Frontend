@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { stageStep } from '../../shared/constants/stages';
 import { Link, useNavigate } from 'react-router-dom';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Banner } from '../../shared/components/banner/Banner';
@@ -10,6 +11,7 @@ import type { CandidateListItem, Dashboard } from '../../shared/models/insights'
 import type { Requisition } from '../../shared/models/common';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { daysOpen } from '../requisitions/RequisitionsPage';
+import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 import { insightsService } from '../../shared/services/api/insights.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, type IvAction } from '../interviews/InterviewActions';
@@ -25,7 +27,8 @@ const AGEING_DAYS = 30;
 /** Per-requisition counts from its candidates (stages: 1 Shortlisted … 9 Joined, 10 Rejected). */
 function reqFunnel(cs: CandidateListItem[]) {
   const rej = (c: CandidateListItem) => c.screeningStatus === 'Rejected' || c.stageId === 10;
-  const st = (c: CandidateListItem) => (rej(c) ? 0 : c.stageId ?? 0);
+  // Pipeline step, so a client stage counts like the stage it pairs with (Client Round 1 = Round 1).
+  const st = (c: CandidateListItem) => (rej(c) ? 0 : c.stageId != null ? stageStep(c.stageId) : 0);
   return {
     profiles: cs.length,
     called: cs.filter((c) => c.callStatus !== 'Not called').length,
@@ -64,6 +67,7 @@ export default function RecruiterDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<IvAction | null>(null);
   const [reqs, setReqs] = useState<Requisition[]>([]);
+  const [adding, setAdding] = useState(false);
   const [cands, setCands] = useState<CandidateListItem[]>([]);
 
   const load = useCallback(async () => {
@@ -144,7 +148,7 @@ export default function RecruiterDashboardPage() {
                 <Icon name="calendar-plus" size={15} />
                 Schedule interview
               </button>
-              <button type="button" className="btn" onClick={() => navigate('/add-candidate')}>
+              <button type="button" className="btn" onClick={() => setAdding(true)}>
                 <Icon name="user-plus" size={15} />
                 Add candidate
               </button>
@@ -453,6 +457,14 @@ export default function RecruiterDashboardPage() {
           </>
         )}
       </div>
+      {adding && (
+        <AddCandidatePanel
+          onClose={() => setAdding(false)}
+          onAdded={(saved, another) => {
+            if (!another) navigate(`/candidates/${saved.applicationId}`);
+          }}
+        />
+      )}
       <InterviewActionHost action={action} onClose={() => setAction(null)} onDone={(d) => navigate(`/interviews/${d.interviewId}`)} />
     </div>
   );

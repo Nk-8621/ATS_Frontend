@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Banner } from '../../shared/components/banner/Banner';
 import { DocumentViewer } from '../../shared/components/document-viewer/DocumentViewer';
+import { FreezeTop } from '../../shared/components/freeze-top/FreezeTop';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
@@ -10,7 +11,7 @@ import { PlannedButton, PlannedChip, PLANNED_TIP } from '../../shared/components
 import { Pill, type PillTone } from '../../shared/components/pill/Pill';
 import { formatDate, isFutureDateTime } from '../../shared/helpers/dates';
 import type { JobDescription, Requisition, UserSummary } from '../../shared/models/common';
-import type { CandidateDetail, TrackEvent } from '../../shared/models/insights';
+import type { CandidateDetail, CandidateListItem, TrackEvent } from '../../shared/models/insights';
 import type { ScreeningResponse } from '../../shared/models/screnningscalling';
 import { insightsService } from '../../shared/services/api/insights.service';
 import { jobDescriptionsService } from '../../shared/services/api/job-descriptions.service';
@@ -25,7 +26,8 @@ import { useCurrentUser } from '../../shared/services/common/CurrentUserContext'
   not reachable, contacted awaiting a decision, screened), the selected candidate on the right with the facts a
   recruiter needs on the call, the call outcome, the screening decision and a remark. "Save & next" moves down the queue.
   Uses the Screening & Calling API (GET/PUT /api/SCreenCalling) and the candidate record API for the details.
-  "Grid edit" switches to the table view of the same data.
+  "Grid edit" shows the same candidates as a table: call status, screening and remark change in place and save
+  straight away (one row at a time).
 */
 
 const CALLS: { id: number; name: string; tone: 'o-ok' | 'o-err' | 'o-warn' | 'o-gray' | 'o-teal' }[] = [
@@ -60,7 +62,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something w
 const time = (at: string) => at.slice(11, 16);
 const lpa = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `₹${v} LPA`);
 
-export default function CallConsole({ onGrid }: { onGrid: () => void }) {
+export default function CallConsole() {
   const { user } = useCurrentUser();
   const isHr = user?.role === 'HR Manager';
   const navigate = useNavigate();
@@ -76,6 +78,12 @@ export default function CallConsole({ onGrid }: { onGrid: () => void }) {
   const [recFilter, setRecFilter] = useState('');
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<'console' | 'grid'>(params.get('view') === 'grid' ? 'grid' : 'console');
+  const [extra, setExtra] = useState<Record<number, CandidateListItem>>({}); // experience, company, role title
+  const [rowBusy, setRowBusy] = useState<number | null>(null);
+  const [rowError, setRowError] = useState<{ id: number; text: string } | null>(null);
+  const [remarkDraft, setRemarkDraft] = useState<Record<number, string>>({});
 
   // the selected candidate
   const [detail, setDetail] = useState<CandidateDetail | null>(null);
@@ -103,6 +111,49 @@ export default function CallConsole({ onGrid }: { onGrid: () => void }) {
   useEffect(() => {
     if (user) void load();
   }, [user, load]);
+  useEffect(() => {
+    if (!user) return;
+    insightsService
+      .candidates()
+      .then((cs) => setExtra(Object.fromEntries(cs.map((c) => [c.applicationId, c]))))
+      .catch(() => setExtra({}));
+  }, [user]);
+
+  /** Grid edit: save one row with one field changed (the API takes the whole row). */
+  const saveRow = async (r: ScreeningResponse, change: { call?: number; screen?: number; remark?: string | null; callbackAt?: string | null }) => {
+    const callId = change.call ?? CALL_ID[r.callStatus] ?? 1;
+    const screenId = change.screen ?? SCREEN_ID[r.screeningStatus] ?? 1;
+    if (screenId === 2 && callId !== 2 && callId !== 5) {
+      setRowError({ id: r.applicationId, text: 'Shortlist after a connected call (Connected or Interested).' });
+      return;
+    }
+    const cb = callId === 4 ? (change.callbackAt !== undefined ? change.callbackAt : r.callbackAt ? r.callbackAt.slice(0, 16) : null) : null;
+    if (cb && !isFutureDateTime(cb)) {
+      setRowError({ id: r.applicationId, text: 'Choose a call-back time in the future.' });
+      return;
+    }
+    setRowBusy(r.applicationId);
+    setRowError(null);
+    try {
+      await screeningCallingService.update({
+        applicationId: r.applicationId,
+        callStatusId: callId,
+        screeningStatusId: screenId,
+        remark: change.remark !== undefined ? change.remark : r.remark ?? null,
+        callbackAt: cb ? `${cb.slice(0, 16)}:00` : null,
+      });
+      await load();
+      setRemarkDraft((d) => {
+        const n = { ...d };
+        delete n[r.applicationId];
+        return n;
+      });
+    } catch (e) {
+      setRowError({ id: r.applicationId, text: messageOf(e) === 'Something went wrong.' ? 'Could not save. Please try again.' : messageOf(e) });
+    } finally {
+      setRowBusy(null);
+    }
+  };
   useEffect(() => {
     if (!user) return;
     requisitionsService.list(recFilter ? Number(recFilter) : undefined).then(setReqs).catch(() => setReqs([]));
@@ -210,70 +261,68 @@ export default function CallConsole({ onGrid }: { onGrid: () => void }) {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Screening & calling"
-        crumbs={[{ label: 'Recruiting' }, { label: 'Screening & calling' }]}
-        subtitle={isHr ? (recFilter ? 'One recruiter' : 'All recruiters') : 'Your candidates'}
-        tabs={
-          <div className="pivots" role="tablist">
-            {pivots.map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
-                {l}
-                <span className="ct num">{pivotCount(k)}</span>
-              </button>
-            ))}
+      <FreezeTop>
+        <PageHeader
+          title="Screening & calling"
+          crumbs={[{ label: 'Recruiting' }, { label: 'Screening & calling' }]}
+          subtitle={isHr ? (recFilter ? 'One recruiter' : 'All recruiters') : 'Your candidates'}
+          tabs={
+            <div className="pivots" role="tablist">
+              {pivots.map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
+                  {l}
+                  <span className="ct num">{pivotCount(k)}</span>
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <div className="cbar">
+          <div className="seg" aria-label="View">
+            <button type="button" className={mode === 'console' ? 'on' : ''} aria-pressed={mode === 'console'} onClick={() => setMode('console')}>
+              <Icon name="phone" size={15} />
+              Call console
+            </button>
+            <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')}>
+              <Icon name="list-checks" size={15} />
+              Grid edit
+            </button>
           </div>
-        }
-      />
-      <div className="cbar">
-        <div className="seg" aria-label="View">
-          <button type="button" className="on" aria-pressed="true">
-            <Icon name="phone" size={15} />
-            Call console
-          </button>
-          <button type="button" onClick={onGrid}>
-            <Icon name="list-checks" size={15} />
-            Grid edit
-          </button>
-        </div>
-        <div className="vsep" />
-        <button type="button" className="cb" onClick={() => navigate('/add-candidate')}>
-          <Icon name="user-plus" size={16} />
-          Add candidate
-        </button>
-        <PlannedButton icon="upload">Bulk upload</PlannedButton>
-        <div className="sp" />
-        {isHr && (
-          <select
-            className="fsel"
-            aria-label="Recruiter"
-            value={recFilter}
-            onChange={(e) => {
-              setRecFilter(e.target.value);
-              setReqFilter('');
-            }}
-          >
-            <option value="">All recruiters</option>
-            {recruiters.map((r) => (
-              <option key={r.userId} value={r.userId}>
-                {r.fullName}
+          <div className="vsep" />
+          <PlannedButton icon="upload">Bulk upload</PlannedButton>
+          <div className="sp" />
+          {isHr && (
+            <select
+              className="fsel"
+              aria-label="Recruiter"
+              value={recFilter}
+              onChange={(e) => {
+                setRecFilter(e.target.value);
+                setReqFilter('');
+              }}
+            >
+              <option value="">All recruiters</option>
+              {recruiters.map((r) => (
+                <option key={r.userId} value={r.userId}>
+                  {r.fullName}
+                </option>
+              ))}
+            </select>
+          )}
+          <select className="fsel" aria-label="Requisition" value={reqFilter} onChange={(e) => setReqFilter(e.target.value)}>
+            <option value="">All requisitions</option>
+            {reqs.map((r) => (
+              <option key={r.requisitionId} value={r.requisitionId}>
+                {r.reqCode} · {r.title}
               </option>
             ))}
           </select>
-        )}
-        <select className="fsel" aria-label="Requisition" value={reqFilter} onChange={(e) => setReqFilter(e.target.value)}>
-          <option value="">All requisitions</option>
-          {reqs.map((r) => (
-            <option key={r.requisitionId} value={r.requisitionId}>
-              {r.reqCode} · {r.title}
-            </option>
-          ))}
-        </select>
-        <label className="fbox" style={{ width: 170 }}>
-          <Icon name="search" size={15} />
-          <input placeholder="Name or mobile" aria-label="Name or mobile" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-      </div>
+          <label className="fbox" style={{ width: 170 }}>
+            <Icon name="search" size={15} />
+            <input placeholder="Name or mobile" aria-label="Name or mobile" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+      </FreezeTop>
 
       <div className="ivpad">
         {error && <Banner kind="error">{error}</Banner>}
@@ -284,6 +333,127 @@ export default function CallConsole({ onGrid }: { onGrid: () => void }) {
         )}
         {loading ? (
           <Loading text="Loading the calling queue…" />
+        ) : mode === 'grid' ? (
+          <section className="sec">
+            <table className="dg sgrid">
+              <thead>
+                <tr>
+                  <th style={{ minWidth: 200 }}>Candidate</th>
+                  <th>Requisition</th>
+                  {isHr && <th>Recruiter</th>}
+                  <th>Mobile</th>
+                  <th>Call status</th>
+                  <th>Screening</th>
+                  <th style={{ minWidth: 160 }}>Remark</th>
+                </tr>
+              </thead>
+              <tbody>
+                {queue.map((r) => {
+                  const x = extra[r.applicationId];
+                  const busy = rowBusy === r.applicationId;
+                  const draft = remarkDraft[r.applicationId];
+                  const callId = CALL_ID[r.callStatus] ?? 1;
+                  return (
+                    <tr key={r.applicationId} className={`r${busy ? ' busy' : ''}`}>
+                      <td>
+                        <span className="person">
+                          <Avatar name={r.candidateName} />
+                          <span style={{ minWidth: 0 }}>
+                            <Link className="link" style={{ fontWeight: 600 }} to={`/candidates/${r.applicationId}`}>
+                              {r.candidateName}
+                            </Link>
+                            <div className="sub">{x ? `${x.experienceYrs} yrs${x.currentCompany ? ` · ${x.currentCompany}` : ''}` : ''}</div>
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        {x?.title ?? reqOf(r.requisitionId)?.title ?? ''}
+                        <div className="sub num">{r.reqCode}</div>
+                      </td>
+                      {isHr && <td>{(r.recruiterName ?? '').split(' ')[0]}</td>}
+                      <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                        {r.phone.replace(/(\d{5})(\d{5})/, '$1 $2')}
+                      </td>
+                      <td>
+                        <select className="inline-sel" aria-label={`Call status of ${r.candidateName}`} value={callId} disabled={busy} onChange={(e) => void saveRow(r, { call: Number(e.target.value) })}>
+                          <option value={1}>Not called</option>
+                          {CALLS.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        {callId === 4 && (
+                          <input
+                            type="datetime-local"
+                            className="cb-time"
+                            aria-label={`Call back time for ${r.candidateName}`}
+                            defaultValue={r.callbackAt ? r.callbackAt.slice(0, 16) : ''}
+                            disabled={busy}
+                            onBlur={(e) => {
+                              const v = e.target.value;
+                              if (v && v !== (r.callbackAt ?? '').slice(0, 16)) void saveRow(r, { callbackAt: v });
+                            }}
+                          />
+                        )}
+                      </td>
+                      <td>
+                        <select className="inline-sel" aria-label={`Screening of ${r.candidateName}`} value={SCREEN_ID[r.screeningStatus] ?? 1} disabled={busy} onChange={(e) => void saveRow(r, { screen: Number(e.target.value) })}>
+                          {SCREENS.map((s2) => (
+                            <option key={s2.id} value={s2.id} disabled={s2.id === 2 && callId !== 2 && callId !== 5}>
+                              {s2.name}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          className="remark-in"
+                          placeholder="Add a note"
+                          maxLength={1000}
+                          aria-label={`Remark for ${r.candidateName}`}
+                          value={draft ?? r.remark ?? ''}
+                          disabled={busy}
+                          onChange={(e) => setRemarkDraft((d) => ({ ...d, [r.applicationId]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                            if (e.key === 'Escape')
+                              setRemarkDraft((d) => {
+                                const n = { ...d };
+                                delete n[r.applicationId];
+                                return n;
+                              });
+                          }}
+                          onBlur={() => {
+                            if (draft === undefined) return;
+                            const v = draft.trim();
+                            if (v === (r.remark ?? '').trim()) return;
+                            if (!v && r.remark && !window.confirm('Clear the remark? This removes the earlier remarks for this candidate.')) return;
+                            void saveRow(r, { remark: v || null });
+                          }}
+                        />
+                        {rowError?.id === r.applicationId && <div className="werr mini">{rowError.text}</div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!queue.length && (
+                  <tr>
+                    <td colSpan={isHr ? 7 : 6}>
+                      <div className="empty">No candidates here.</div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            <div className="gfoot">
+              <span className="num">
+                {queue.length} candidate{queue.length === 1 ? '' : 's'}
+              </span>
+              <span className="sp" />
+              <span>Changes save as you make them. Shortlist needs a Connected or Interested call.</span>
+            </div>
+          </section>
         ) : (
           <div className="console">
             <section className="sec cq">

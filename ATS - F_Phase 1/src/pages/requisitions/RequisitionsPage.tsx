@@ -5,6 +5,7 @@ import { usersService } from '../../shared/services/api/users.service';
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus, type UserSummary } from '../../shared/models/common';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
+import { FreezeTop } from '../../shared/components/freeze-top/FreezeTop';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Loading } from '../../shared/components/loading/Loading';
 import { ActionMenu, type MenuAction } from '../../shared/components/action-menu/ActionMenu';
@@ -142,44 +143,46 @@ export default function RequisitionsPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title={isHr ? 'Requisitions' : 'My requisitions'}
-        crumbs={[{ label: 'Recruiting' }, { label: 'Requisitions' }]}
-        tabs={
-          <div className="pivots" role="tablist">
-            {pivots.map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
-                {l}
-                <span className="ct num">{count(k)}</span>
-              </button>
-            ))}
-          </div>
-        }
-      />
-      <div className="cbar">
-        <button type="button" className="cb pri" onClick={() => navigate('/job-descriptions?new=1')}>
-          <Icon name="plus" size={16} />
-          New requisition
-        </button>
-        <PlannedButton icon="upload">Import</PlannedButton>
-        <div className="vsep" />
-        <PlannedButton icon="download">Export</PlannedButton>
-        <div className="sp" />
-        {isHr && (
-          <select className="fsel" aria-label="Recruiter" value={recruiter} onChange={(e) => setRecruiter(e.target.value)}>
-            <option value="">All recruiters</option>
-            {recruiters.map((r) => (
-              <option key={r.userId} value={r.userId}>
-                {r.fullName}
-              </option>
-            ))}
-          </select>
-        )}
-        <label className="fbox">
-          <Icon name="search" size={15} />
-          <input placeholder="Filter by keyword" aria-label="Filter by keyword" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-      </div>
+      <FreezeTop>
+        <PageHeader
+          title={isHr ? 'Requisitions' : 'My requisitions'}
+          crumbs={[{ label: 'Recruiting' }, { label: 'Requisitions' }]}
+          tabs={
+            <div className="pivots" role="tablist">
+              {pivots.map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={pivot === k} className={`pv${pivot === k ? ' on' : ''}`} onClick={() => setPivot(k)}>
+                  {l}
+                  <span className="ct num">{count(k)}</span>
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <div className="cbar">
+          <button type="button" className="cb pri" onClick={() => navigate('/job-descriptions?new=1')}>
+            <Icon name="plus" size={16} />
+            New requisition
+          </button>
+          <PlannedButton icon="upload">Import</PlannedButton>
+          <div className="vsep" />
+          <PlannedButton icon="download">Export</PlannedButton>
+          <div className="sp" />
+          {isHr && (
+            <select className="fsel" aria-label="Recruiter" value={recruiter} onChange={(e) => setRecruiter(e.target.value)}>
+              <option value="">All recruiters</option>
+              {recruiters.map((r) => (
+                <option key={r.userId} value={r.userId}>
+                  {r.fullName}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="fbox">
+            <Icon name="search" size={15} />
+            <input placeholder="Filter by keyword" aria-label="Filter by keyword" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+      </FreezeTop>
 
       <div className="ivpad">
         {notice && (

@@ -71,6 +71,24 @@ export interface DocumentFile {
 }
 
 /** One candidate profile on a requisition: GET /api/requisitions/{requisitionId}/profiles */
+/** POST /api/resume-extract: details read from a resume (null = not found). Nothing is saved. */
+export interface ResumeExtract {
+  fullName: string | null;
+  mobile: string | null;
+  email: string | null;
+  experienceYrs: number | null;
+  ctcLpa: number | null;
+  expectedCtcLpa: number | null;
+  noticePeriod: string | null;
+  currentCompany: string | null;
+  location: string | null;
+  qualification: string | null;
+  skills: string | null;
+  yearOfPassing: number | null;
+  foundFields: string[];
+  hasText: boolean;
+}
+
 export interface CandidateProfile {
   applicationId: number;
   candidateId: number;
@@ -86,6 +104,12 @@ export interface CandidateProfile {
   currentCompany?: string | null;
   expectedCtcLpa?: number | null;
   noticePeriod?: string | null;
+  relevantExperienceYrs?: number | null;
+  primarySkills?: string | null;
+  secondarySkills?: string | null;
+  preferredLocation?: string | null;
+  alternateMobile?: string | null;
+  yearOfPassing?: number | null;
   sourceId: number;
   sourceName: string;
   resume: DocumentFile | null;
@@ -133,6 +157,12 @@ export interface SaveProfileRequest {
   currentCompany: string | null;
   expectedCtcLpa: number | null;
   noticePeriod: string | null;
+  relevantExperienceYrs: number | null;
+  primarySkills: string | null;
+  secondarySkills: string | null;
+  preferredLocation: string | null;
+  alternateMobile: string | null;
+  yearOfPassing: number | null;
 }
 
 /** GET /api/candidate-sources */
@@ -147,7 +177,9 @@ export interface CandidateSource {
 export interface PipelineStage {
   stageId: number;
   name: string;
-  isInterviewRound: boolean; // Round 1, Round 2, HR Round
+  isInterviewRound: boolean; // Round 1, Client Round 1, Round 2, Client Round 2, HR Round
+  /** Pipeline step; paired stages (e.g. Round 1 and Client Round 1) share it. Absent in sample-data mode. */
+  sortOrder?: number;
 }
 
 /** One interview round of a candidate. */

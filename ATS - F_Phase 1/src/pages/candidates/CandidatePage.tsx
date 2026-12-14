@@ -11,6 +11,8 @@ import { Pill } from '../../shared/components/pill/Pill';
 import { PlannedButton } from '../../shared/components/planned/Planned';
 import { useToast } from '../../shared/components/toast/Toast';
 import { formatDate } from '../../shared/helpers/dates';
+import { isClientStage, isInterviewPhase, roundLevel, roundsAtLevel, STAGE_NAME, STAGE_ORDER, stageStep } from '../../shared/constants/stages';
+import { stageBlockReason } from '../../shared/helpers/stageRules';
 import type { CandidateDetail, TrackEvent } from '../../shared/models/insights';
 import type { InterviewListItem } from '../../shared/models/interviews';
 import { insightsService } from '../../shared/services/api/insights.service';
@@ -31,10 +33,8 @@ import { FeedbackCell, ModeLine, ROUND_NAMES, StatusPill, dayLabel, errorText, h
 type Tab = 'overview' | 'ivw' | 'act';
 type Filter = 'all' | 'call' | 'stage' | 'interview' | 'profile';
 
-const STAGES: [number, string][] = [
-  [1, 'Shortlisted'], [2, 'Schedule Interview'], [3, 'Interview Scheduled'], [4, 'Round 1'], [5, 'Round 2'],
-  [6, 'HR Round'], [7, 'Selected'], [8, 'Offered'], [9, 'Joined'], [10, 'Rejected'],
-];
+/** All stages in pipeline order; each client stage sits right after the stage it pairs with. */
+const STAGES: [number, string][] = STAGE_ORDER.map((id) => [id, STAGE_NAME[id]]);
 const KIND_ICON: Record<TrackEvent['kind'], IconName> = {
   profile: 'user-plus', call: 'phone', screening: 'list-checks', stage: 'arrow-right', interview: 'calendar', ats: 'target', keka: 'send',
 };
@@ -110,12 +110,24 @@ export default function CandidatePage() {
   const rejected = c.screeningStatus === 'Rejected' || c.stageId === 10;
   const stage = c.stageId ?? 0;
   const inPipeline = c.screeningStatus === 'Shortlisted' && stage > 0;
-  const step = rejected ? -1 : !inPipeline ? 0 : stage === 1 ? 1 : stage <= 6 ? 2 : stage <= 8 ? 3 : 4;
+  const step = rejected ? -1 : !inPipeline ? 0 : stage === 1 ? 1 : isInterviewPhase(stage) ? 2 : stage <= 8 ? 3 : 4;
   const closed = c.requisitionStatus === 'Closed';
   const active = rounds.filter((v) => v.status === 'Scheduled' || v.status === 'Completed');
-  const nextRound = [4, 5, 6].find((s) => !active.some((v) => v.stageId === s));
+  /** Next interview step (1-3) with no round booked yet: Round 1 / Client Round 1, Round 2 / Client Round 2, HR Round. */
+  const nextLevel = [1, 2, 3].find((l) => !active.some((v) => roundLevel(v.stageId) === l));
+  /** Suggested round for that step: the client round when the candidate is on the client path (the wizard offers both). */
+  const nextRoundId = (() => {
+    if (nextLevel === undefined) return undefined;
+    const pair = roundsAtLevel(nextLevel);
+    const client = isClientStage(stage) || active.some((v) => roundLevel(v.stageId) === nextLevel - 1 && isClientStage(v.stageId));
+    return pair.length > 1 && client ? pair[1] : pair[0];
+  })();
   const canSchedule =
-    !closed && inPipeline && stage <= 6 && nextRound !== undefined && [4, 5, 6].filter((s) => s < nextRound).every((s) => active.some((v) => v.stageId === s && v.status === 'Completed'));
+    !closed &&
+    inPipeline &&
+    isInterviewPhase(stage) &&
+    nextLevel !== undefined &&
+    [1, 2, 3].filter((l) => l < nextLevel).every((l) => active.some((v) => roundLevel(v.stageId) === l && v.status === 'Completed'));
 
   const run = async (fn: () => Promise<unknown>, text: string) => {
     setBusy(true);
@@ -131,8 +143,9 @@ export default function CandidatePage() {
     }
   };
 
-  const stageMenu: MenuAction[] = STAGES.filter(([s]) => s !== stage && (isHr || s > stage)).map(([s, name]) => ({
+  const stageMenu: MenuAction[] = STAGES.filter(([s]) => s !== stage && (isHr || stageStep(s) >= stageStep(stage))).map(([s, name]) => ({
     label: name,
+    disabledReason: stageBlockReason([], isHr, stage || null, s) ?? undefined,
     icon: s === 10 ? 'circle-x' : 'arrow-right',
     danger: s === 10,
     separator: s === 10,
@@ -194,7 +207,7 @@ export default function CandidatePage() {
               {canSchedule && (
                 <button type="button" className="btn o" onClick={() => setAction({ kind: 'schedule', preset: { applicationId: c.applicationId } })}>
                   <Icon name="calendar-plus" size={15} />
-                  Schedule {ROUND_NAMES[nextRound!]}
+                  Schedule {ROUND_NAMES[nextRoundId!]}
                 </button>
               )}
               {inPipeline && (
@@ -270,14 +283,19 @@ export default function CandidatePage() {
                 {(
                   [
                     ['Mobile', `+91 ${c.mobile}`],
+                    ['Alternate number', c.alternateMobile ? `+91 ${c.alternateMobile}` : null],
                     ['Email', c.email],
                     ['Total experience', `${c.experienceYrs} yrs`],
+                    ['Relevant experience', c.relevantExperienceYrs != null ? `${c.relevantExperienceYrs} yrs` : null],
+                    ['Primary skills', c.primarySkills ?? null],
+                    ['Secondary skills', c.secondarySkills ?? null],
                     ['Current company', c.currentCompany],
                     ['Current CTC', c.ctcLpa !== null ? `${c.ctcLpa} LPA` : null],
                     ['Expected CTC', c.expectedCtcLpa !== null ? `${c.expectedCtcLpa} LPA` : null],
                     ['Notice period', c.noticePeriod],
-                    ['Location', c.location],
-                    ['Qualification', c.qualification],
+                    ['Current location', c.location],
+                    ['Preferred location', c.preferredLocation ?? null],
+                    ['Qualification', c.qualification ? `${c.qualification}${c.yearOfPassing ? ` (${c.yearOfPassing})` : ''}` : c.yearOfPassing ? `Passed ${c.yearOfPassing}` : null],
                     ['Source', c.sourceName],
                     ['Added on', formatDate(c.createdOn.slice(0, 10))],
                     ['Recruiter', c.recruiterName],
@@ -385,7 +403,7 @@ export default function CandidatePage() {
               {canSchedule && (
                 <button type="button" className="cb pri" onClick={() => setAction({ kind: 'schedule', preset: { applicationId: c.applicationId } })}>
                   <Icon name="calendar-plus" size={16} />
-                  Schedule {ROUND_NAMES[nextRound!]}
+                  Schedule {ROUND_NAMES[nextRoundId!]}
                 </button>
               )}
             </div>
@@ -395,13 +413,16 @@ export default function CandidatePage() {
                   <b>Not in the interview pipeline</b>Shortlist the candidate first (Screening &amp; calling).
                 </div>
               ) : (
-                [4, 5, 6].map((s) => {
-                  const v = active.find((x) => x.stageId === s);
-                  const gone = rounds.filter((x) => x.stageId === s && (x.status === 'Cancelled' || x.status === 'NoShow'));
+                [1, 2, 3].map((lv) => {
+                  // One box per interview step; a step shows whichever round of its pair was booked.
+                  const v = active.find((x) => roundLevel(x.stageId) === lv);
+                  const gone = rounds.filter((x) => roundLevel(x.stageId) === lv && (x.status === 'Cancelled' || x.status === 'NoShow'));
+                  const s = v?.stageId ?? roundsAtLevel(lv)[0];
+                  const title = v ? ROUND_NAMES[v.stageId] : roundsAtLevel(lv).map((r) => ROUND_NAMES[r]).join(' / ');
                   return (
                     <div key={s} className={`round-box rb-${v ? ivState(v) : 'none'}`}>
                       <h4>
-                        {ROUND_NAMES[s]}
+                        {title}
                         {v && <span className="mu" style={{ fontWeight: 400 }}> · {v.roundType}</span>} {v ? <StatusPill v={v} /> : <Pill>Not scheduled</Pill>}
                         <span style={{ flex: 1 }} />
                         {v && (
@@ -425,7 +446,7 @@ export default function CandidatePage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="mu mini">{s === nextRound && canSchedule ? 'Ready to schedule.' : 'Schedule the earlier rounds first.'}</div>
+                        <div className="mu mini">{lv === nextLevel && canSchedule ? 'Ready to schedule.' : 'Schedule the earlier rounds first.'}</div>
                       )}
                       {gone.map((x) => (
                         <div key={x.interviewId} className="cxline">
