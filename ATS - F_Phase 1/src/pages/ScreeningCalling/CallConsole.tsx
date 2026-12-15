@@ -79,7 +79,8 @@ export default function CallConsole() {
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState<number | null>(null);
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<'console' | 'grid'>(params.get('view') === 'grid' ? 'grid' : 'console');
+  // Grid edit is the default view; ?view=console opens the Call console.
+  const [mode, setMode] = useState<'console' | 'grid'>(params.get('view') === 'console' ? 'console' : 'grid');
   const [extra, setExtra] = useState<Record<number, CandidateListItem>>({}); // experience, company, role title
   const [rowBusy, setRowBusy] = useState<number | null>(null);
   const [rowError, setRowError] = useState<{ id: number; text: string } | null>(null);
@@ -279,13 +280,13 @@ export default function CallConsole() {
         />
         <div className="cbar">
           <div className="seg" aria-label="View">
-            <button type="button" className={mode === 'console' ? 'on' : ''} aria-pressed={mode === 'console'} onClick={() => setMode('console')}>
-              <Icon name="phone" size={15} />
-              Call console
-            </button>
             <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')}>
               <Icon name="list-checks" size={15} />
               Grid edit
+            </button>
+            <button type="button" className={mode === 'console' ? 'on' : ''} aria-pressed={mode === 'console'} onClick={() => setMode('console')}>
+              <Icon name="phone" size={15} />
+              Call console
             </button>
           </div>
           <div className="vsep" />

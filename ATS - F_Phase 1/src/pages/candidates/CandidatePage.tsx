@@ -12,7 +12,7 @@ import { PlannedButton } from '../../shared/components/planned/Planned';
 import { useToast } from '../../shared/components/toast/Toast';
 import { formatDate } from '../../shared/helpers/dates';
 import { isClientStage, isInterviewPhase, roundLevel, roundsAtLevel, STAGE_NAME, STAGE_ORDER, stageStep } from '../../shared/constants/stages';
-import { stageBlockReason } from '../../shared/helpers/stageRules';
+import { panelRejectedMessage, panelRejectedRound, stageBlockReason } from '../../shared/helpers/stageRules';
 import type { CandidateDetail, TrackEvent } from '../../shared/models/insights';
 import type { InterviewListItem } from '../../shared/models/interviews';
 import { insightsService } from '../../shared/services/api/insights.service';
@@ -122,7 +122,10 @@ export default function CandidatePage() {
     const client = isClientStage(stage) || active.some((v) => roundLevel(v.stageId) === nextLevel - 1 && isClientStage(v.stageId));
     return pair.length > 1 && client ? pair[1] : pair[0];
   })();
+  /** Rejected by an interview panel: no further round, and the only next stage is Rejected. */
+  const rejectedIn = panelRejectedRound(active);
   const canSchedule =
+    !rejectedIn &&
     !closed &&
     inPipeline &&
     isInterviewPhase(stage) &&
@@ -145,7 +148,7 @@ export default function CandidatePage() {
 
   const stageMenu: MenuAction[] = STAGES.filter(([s]) => s !== stage && (isHr || stageStep(s) >= stageStep(stage))).map(([s, name]) => ({
     label: name,
-    disabledReason: stageBlockReason([], isHr, stage || null, s) ?? undefined,
+    disabledReason: (rejectedIn && s !== 10 ? panelRejectedMessage(rejectedIn) : stageBlockReason([], isHr, stage || null, s)) ?? undefined,
     icon: s === 10 ? 'circle-x' : 'arrow-right',
     danger: s === 10,
     separator: s === 10,
@@ -446,7 +449,7 @@ export default function CandidatePage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="mu mini">{lv === nextLevel && canSchedule ? 'Ready to schedule.' : 'Schedule the earlier rounds first.'}</div>
+                        <div className="mu mini">{rejectedIn ? `Not available: the panel rejected the candidate in ${rejectedIn}.` : lv === nextLevel && canSchedule ? 'Ready to schedule.' : 'Schedule the earlier rounds first.'}</div>
                       )}
                       {gone.map((x) => (
                         <div key={x.interviewId} className="cxline">

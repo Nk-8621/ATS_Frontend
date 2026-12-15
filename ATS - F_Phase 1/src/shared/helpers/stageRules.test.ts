@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, stageBlockReason } from './stageRules';
+import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedRound, stageBlockReason } from './stageRules';
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((stageId) => ({ stageId })); // Shortlisted … Joined, Rejected
 
@@ -38,5 +38,13 @@ describe('paired client stages', () => {
     expect(stageBlockReason(withClient, true, 4, 12)).toBeNull();
     expect(stageBlockReason(withClient, false, 12, 5)).toBeNull();
     expect(stageBlockReason(withClient, false, 5, 4)).toBe(MOVE_BACK_HR_ONLY);
+  });
+});
+
+describe('panel rejection', () => {
+  it('finds the round a panel rejected the candidate in', () => {
+    expect(panelRejectedRound([{ roundName: 'Round 1', status: 'Completed', outcome: 'Further round' }])).toBeNull();
+    expect(panelRejectedRound([{ roundName: 'Round 1', status: 'Completed', outcome: 'Rejected' }])).toBe('Round 1');
+    expect(panelRejectedRound([{ roundName: 'Round 2', status: 'Scheduled', outcome: null }])).toBeNull();
   });
 });

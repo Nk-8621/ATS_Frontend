@@ -1,4 +1,4 @@
-import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, stageBlockReason } from '../../shared/helpers/stageRules';
+import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedMessage, panelRejectedRound, stageBlockReason } from '../../shared/helpers/stageRules';
 import { ROUND_SHORT, roundLevel, roundsAtLevel, STAGE_NAME, isClientStage } from '../../shared/constants/stages';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -59,6 +59,8 @@ export function pipelineNextStep(i: PipelineItem): Step {
   if (i.stageId === 9) return { icon: 'send', text: 'Enter in KEKA', tone: 'act' };
   if (i.stageId === 8) return { icon: 'user-check', text: 'Confirm joining', tone: 'act' };
   if (i.stageId === 7) return { icon: 'file-signature', text: 'Release offer', tone: 'act' };
+  const rejectedIn = panelRejectedRound(i.interviews);
+  if (rejectedIn) return { icon: 'circle-x', text: `Rejected in ${rejectedIn} · move to Rejected`, tone: 'warn' };
   const due = i.interviews.find((v) => !v.feedback && isPast(v.scheduledAt));
   if (due) return { icon: 'message', text: `Add ${due.roundName} feedback`, tone: 'warn' };
   const up = i.interviews.find((v) => !isPast(v.scheduledAt));
@@ -150,6 +152,17 @@ export default function InterviewPipelinePage() {
   const stageName = (id: number) => stages.find((s) => s.stageId === id)?.name ?? 'the new stage';
 
   const changeStage = async (applicationIds: number[], stageId: number) => {
+    // Rejected by an interview panel: only Rejected is allowed, for everyone; the API checks this too.
+    if (stageId !== REJECTED) {
+      const panelRejected = items.filter((i) => applicationIds.includes(i.applicationId) && panelRejectedRound(i.interviews));
+      if (panelRejected.length) {
+        setNotice({
+          kind: 'error',
+          text: `Rejected by an interview panel, so they can only be moved to Rejected. Not moved to ${stageName(stageId)}: ${panelRejected.map((i) => i.candidateName).join(', ')}.`,
+        });
+        return;
+      }
+    }
     // Forward only for recruiters, and no switching between paired stages; the API checks this too.
     if (!isHr) {
       const switched = items.filter((i) => applicationIds.includes(i.applicationId) && isPairSwitch(i.stageId, stageId));
@@ -198,6 +211,12 @@ export default function InterviewPipelinePage() {
     });
   const requisitionOptions = isHr && recruiterFilter ? requisitions.filter((r) => r.recruiterUserId === Number(recruiterFilter)) : requisitions;
   const forward = stages.filter((s) => s.stageId !== REJECTED);
+  /** Why this candidate cannot be moved to this stage now (panel rejection, pair switch or a step back), or null. */
+  const blockFor = (i: PipelineItem, toStageId: number): string | null => {
+    const rejectedIn = panelRejectedRound(i.interviews);
+    if (rejectedIn && toStageId !== REJECTED && toStageId !== i.stageId) return panelRejectedMessage(rejectedIn);
+    return stageBlockReason(stages, isHr, i.stageId, toStageId);
+  };
   /** Stage tiles: one arrow per pipeline step; paired stages (e.g. Round 1 / Client Round 1) share an arrow. */
   const stepGroups = forward.reduce<PipelineStage[][]>((groups, st) => {
     const last = groups[groups.length - 1];
@@ -207,6 +226,7 @@ export default function InterviewPipelinePage() {
   }, []);
   /** Board "next stage" button: the next step's stage, keeping the candidate on the client path when there is a pair. */
   const nextStageFor = (i: PipelineItem) => {
+    if (panelRejectedRound(i.interviews)) return stages.find((x) => x.stageId === REJECTED);
     const cur = stages.find((x) => x.stageId === i.stageId);
     const step = cur?.sortOrder ?? 0;
     const later = forward.filter((x) => (x.sortOrder ?? 0) > step);
@@ -241,7 +261,7 @@ export default function InterviewPipelinePage() {
     <select className={cls} style={{ width: 180, maxWidth: 'none' }} aria-label={`Stage of ${i.candidateName}`} value={i.stageId} disabled={busy} onChange={(e) => void changeStage([i.applicationId], Number(e.target.value))}>
       {stages.length === 0 && <option value={i.stageId}>{i.stageName}</option>}
       {stages.map((s) => (
-        <option key={s.stageId} value={s.stageId} disabled={stageBlockReason(stages, isHr, i.stageId, s.stageId) !== null} title={stageBlockReason(stages, isHr, i.stageId, s.stageId) ?? undefined}>
+        <option key={s.stageId} value={s.stageId} disabled={blockFor(i, s.stageId) !== null} title={blockFor(i, s.stageId) ?? undefined}>
           {s.name}
         </option>
       ))}
@@ -405,7 +425,7 @@ export default function InterviewPipelinePage() {
                             actions={stages
                               .filter((x) => x.stageId !== i.stageId)
                               .map((x) => {
-                                const blocked = stageBlockReason(stages, isHr, i.stageId, x.stageId);
+                                const blocked = blockFor(i, x.stageId);
                                 return blocked
                                   ? { label: x.name, disabledReason: blocked }
                                   : { label: x.name, danger: x.stageId === REJECTED, onSelect: () => void changeStage([i.applicationId], x.stageId) };

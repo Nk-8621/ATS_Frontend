@@ -28,6 +28,14 @@ export function stageBlockReason(stages: StageLike[], isHr: boolean, fromStageId
   return null;
 }
 
+/** The round an interview panel rejected the candidate in, if any: such a candidate can only be moved to Rejected. */
+export function panelRejectedRound(rounds: { roundName: string; status?: string; outcome?: string | null }[]): string | null {
+  return rounds.find((r) => r.outcome === 'Rejected' && (r.status === undefined || r.status === 'Completed'))?.roundName ?? null;
+}
+
+export const panelRejectedMessage = (roundName: string) =>
+  `The panel rejected the candidate in ${roundName}, so the only next step is Rejected.`;
+
 export const MOVE_BACK_HR_ONLY = 'Only the HR Manager can move a candidate back to an earlier stage.';
 
 export const pairSwitchMessage = (fromStageId: number, toStageId: number) =>

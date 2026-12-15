@@ -679,3 +679,4 @@ a.btn{text-decoration:none}
 .fs .grp-in input:first-child{border-radius:var(--r) 0 0 var(--r)}
 .fs .grp-in input:last-child{border-radius:0 var(--r) var(--r) 0}
 .fs .grp-in .add+input:last-child{border-radius:0 var(--r) var(--r) 0}
+.copt.chosen{cursor:default}.copt.chosen .btn{flex:none}

@@ -71,6 +71,8 @@ export default function ScheduleWizard({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [reqFilter, setReqFilter] = useState('');
+  /** Opened for one candidate (from the pipeline or a candidate page): show that candidate only, with a Change link. */
+  const [choosing, setChoosing] = useState(!preset?.applicationId);
   const [applicationId, setApplicationId] = useState<number | null>(edit?.applicationId ?? null);
   const [stageId, setStageId] = useState<number>(edit?.stageId ?? 4);
   const [roundType, setRoundType] = useState<RoundType>(edit?.roundType ?? 'Technical');
@@ -100,6 +102,7 @@ export default function ScheduleWizard({
           if (preset?.applicationId) {
             const c = list.find((x) => x.applicationId === preset.applicationId);
             if (c) pick(c);
+            else setChoosing(true); // not ready for a round: let the user pick from the list
           }
         })
         .catch((e) => setLoadError(errorText(e)));
@@ -294,7 +297,28 @@ export default function ScheduleWizard({
         </div>
       )}
 
-      {step === 1 && (
+      {step === 1 && !choosing && candidate && (
+        <div className="wsec">
+          <h4>Candidate</h4>
+          <div className="copt on chosen">
+            <Avatar name={candidate.candidateName} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <b className="ell">{candidate.candidateName}</b>
+              <div className="sub ell">
+                {candidate.title} · {candidate.reqCode} · {candidate.experienceYrs} yrs{candidate.noticePeriod ? ` · ${candidate.noticePeriod} notice` : ''}
+              </div>
+            </div>
+            <div className="rt">
+              <span className="pill p-info">{candidate.stageName}</span>
+              <div className="sub">{candidate.lastRoundSummary ? `Last ${candidate.lastRoundSummary}` : 'No rounds yet'}</div>
+            </div>
+            <button type="button" className="btn o sm" onClick={() => setChoosing(true)}>
+              Change
+            </button>
+          </div>
+        </div>
+      )}
+      {step === 1 && choosing && (
         <>
           <div className="wsec">
             <h4>Position</h4>
@@ -335,6 +359,10 @@ export default function ScheduleWizard({
               {!shownCandidates.length && <div className="empty">No candidates waiting for an interview{reqFilter ? ' in this position' : ''}.</div>}
             </div>
           </div>
+        </>
+      )}
+      {step === 1 && (
+        <>
           {applicationId && (
             <div className="wsec">
               <h4>Round</h4>

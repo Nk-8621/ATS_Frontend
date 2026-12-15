@@ -188,6 +188,10 @@ export interface InterviewRound {
   roundName: string;
   scheduledAt: string; // India local date-time, e.g. "2026-12-10T11:00:00"
   feedback: string | null;
+  /** Scheduled, Completed, Cancelled or NoShow (absent in sample-data mode). */
+  status?: string;
+  /** Panel result once Completed: Selected, Further round, On hold or Rejected. */
+  outcome?: string | null;
 }
 
 /** One shortlisted candidate: GET /api/pipeline */
