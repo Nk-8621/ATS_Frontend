@@ -12,6 +12,9 @@ import { Icon } from '../icon/Icon';
 import { PlannedChip, PLANNED_TIP } from '../planned/Planned';
 
 /** Suite bar on top, role-based navigation on the left, the page on the right (Concept 02 layout). */
+/** Numbers next to the left-menu items. Switched off for now; set to true to show them again. */
+const SHOW_NAV_COUNTS = false;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useCurrentUser();
   const [collapsed, setCollapsed] = useState(false);
@@ -21,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Menu counts are refreshed on every page change, so they follow the work done on the page before.
   useEffect(() => {
-    if (!user) return;
+    if (!user || !SHOW_NAV_COUNTS) return;
     let live = true;
     insightsService
       .navCounts()
@@ -78,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <NavLink key={item.path} to={item.path} className={({ isActive }) => `nv${isActive ? ' on' : ''}`} title={item.label}>
                     <Icon name={item.icon} size={18} />
                     <span>{isHr && item.hrLabel ? item.hrLabel : item.label}</span>
-                    {item.count && counts && counts[item.count] > 0 && <span className="nct num">{counts[item.count]}</span>}
+                    {SHOW_NAV_COUNTS && item.count && counts && counts[item.count] > 0 && <span className="nct num">{counts[item.count]}</span>}
                   </NavLink>
                 ),
               )}

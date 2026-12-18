@@ -9,6 +9,8 @@
   --brand-soft: #ebf3fc;
   --brand-line: #b4d6fa;
   --ink: #1f2328;
+  /* Side menu width; the brand block in the top bar is sized so its divider lines up with the menu's edge. */
+  --nav-w: 256px;
   --ink2: #424750;
   --mu2: #8a919b;
   --line: #e1e4e8;
@@ -67,7 +69,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .suite { height: 48px; background: var(--suite); color: #fff; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; position: sticky; top: 0; z-index: 20; }
 .sb-btn { width: 40px; height: 40px; border: 0; background: transparent; color: #dde5ee; border-radius: var(--r); display: grid; place-items: center; cursor: pointer; }
 .sb-btn:hover:not(:disabled) { background: var(--suite2); color: #fff; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; height: 100%; border-right: 1px solid rgba(255, 255, 255, 0.12); margin-right: 8px; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; height: 100%; border-right: 1px solid rgba(255, 255, 255, 0.12); margin-right: 8px; white-space: nowrap; box-sizing: border-box; width: calc(var(--nav-w) - 48px); flex: none; }
 .brand b { font-weight: 600; font-size: 15px; }
 .brand-logo { width: 26px; height: 26px; border-radius: 6px; background: #fff; display: block; flex: none; }
 .brand span { color: #afc1d4; }
@@ -107,7 +109,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .me .t small { display: block; color: #afc1d4; font-size: 12px; }
 
 .shell { display: flex; align-items: flex-start; }
-.lnav { width: 232px; flex: none; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 48px; height: calc(100vh - 48px); overflow-y: auto; overflow-x: hidden; transition: width 0.15s; }
+.lnav { width: var(--nav-w); flex: none; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 48px; height: calc(100vh - 48px); overflow-y: auto; overflow-x: hidden; transition: width 0.15s; }
 .lnav.col { width: 48px; }
 .nv { border: 0; background: transparent; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 14px; width: 100%; text-align: left; cursor: pointer; color: var(--ink2); position: relative; white-space: nowrap; text-decoration: none; }
 .nv:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
@@ -127,6 +129,30 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .page:has(> .freeze) .ivpad > .sec:has(> table.dg),
 .page:has(> .freeze) .ivpad > .sec > :has(> table.dg) { overflow: auto; }
 .page:has(> .freeze) .ivpad > .sec:has(> * > table.dg) { overflow: visible; }
+/* The main table box is as wide as the frozen header band above it (edge to edge, no side gutter). */
+.page:has(> .freeze) > .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) { margin-left: 0; margin-right: 0; }
+.page:has(> .freeze) > .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) > .sec { border-radius: 0; }
+/* Tighter list screens: small gap under the header band, toolbar and first table column start at the same 8px inset. */
+.page:has(> .freeze) > .freeze + .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) { margin-top: 8px; }
+.page:has(> .freeze):has(> .ivpad > .sec table.dg) > .freeze .cbar { padding-left: 8px; }
+.page:has(> .freeze) > .ivpad > .sec table.dg :is(th, td):first-child { padding-left: 8px; }
+
+/* Every screen runs to the window's right edge, with a thin 8px gap after the side menu. */
+main.page > .page:not(.ph):not(.cbar):not(.freeze) { margin-left: 8px; margin-right: 0; }
+/* List screens: the table box ends 8px above the bottom of the window. */
+main.page:has(> .page > .freeze) { padding-bottom: 0; }
+main.page > .page:has(> .freeze) { padding-bottom: 8px; }
+/* Every screen: the cards and tables are exactly as wide as the white header band above them. */
+.page .page > :not(.ph):not(.cbar):not(.freeze) { margin-left: 0; margin-right: 0; }
+.page .page > :is(.rec-body, .ivd-body) { padding-left: 0; padding-right: 0; }
+
+/* Thin scroll bars everywhere (Chrome / Edge; Firefox uses its thin style). */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c3ccd6; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9aa6b4; }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #c3ccd6 transparent; } }
 
 /* ---------- Later-phase (Planned) features: visible, dimmed, never clickable ---------- */
 .planned { opacity: 0.55; cursor: not-allowed !important; }

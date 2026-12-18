@@ -292,6 +292,8 @@ export default function RequisitionsPage() {
             <div className="gfoot">
               <span className="num">
                 {shown.length} requisition{shown.length === 1 ? '' : 's'}
+                {/* On All, also show how many are active (Open + On hold): the number next to Requisitions in the menu. */}
+                {pivot === 'all' && shown.some((r) => r.status === 'Closed') && ` · ${shown.filter((r) => r.status !== 'Closed').length} active`}
               </span>
               <span className="sp" />
               <span>{isHr ? (recruiter ? 'Showing one recruiter' : 'Showing all recruiters') : 'Showing requisitions assigned to you'}</span>

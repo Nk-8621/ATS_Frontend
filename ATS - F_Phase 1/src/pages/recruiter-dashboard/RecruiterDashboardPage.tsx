@@ -282,37 +282,48 @@ export default function RecruiterDashboardPage() {
                 <section className="sec">
                   <div className="sec-h">
                     <h3>Pipeline by requisition</h3>
-                    <span className="sp" />
-                    <span className="legend">
-                      {BUCKETS.map(([, l, c]) => (
-                        <span key={l}>
-                          <i style={{ background: c }} />
-                          {l}
-                        </span>
-                      ))}
-                    </span>
                   </div>
-                  <div className="sec-b">
-                    {(() => {
-                      const max = Math.max(1, ...perReq.map((x) => x.f.profiles - x.f.rejected));
-                      return perReq.map(({ r, f }) => (
-                        <div key={r.requisitionId} className="sbar-row">
-                          <Link className="link ell" to={`/requisitions/${r.requisitionId}`} title={`${r.reqCode} · ${r.recruiterName}`}>
-                            {r.title}
-                          </Link>
-                          <div className="sbar">
-                            {BUCKETS.map(([k, l, c]) =>
-                              f[k] ? <i key={k} title={`${l}: ${f[k]}`} style={{ width: `${(f[k] / max) * 100}%`, background: c }} /> : null,
-                            )}
-                          </div>
-                          <span className="num">{f.profiles - f.rejected}</span>
-                        </div>
-                      ));
-                    })()}
-                    {!perReq.length && <div className="empty">No open requisitions.</div>}
-                    <div className="mu mini" style={{ marginTop: 8 }}>
-                      Active candidates on each open requisition, by where they are now (rejected not shown).
-                    </div>
+                  {perReq.length ? (
+                    <table className="dg pbr">
+                      <thead>
+                        <tr>
+                          <th>Requisition</th>
+                          {BUCKETS.map(([, l]) => (
+                            <th key={l} className="rt">
+                              {l}
+                            </th>
+                          ))}
+                          <th className="rt">Filled</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {perReq.map(({ r, f }) => {
+                          const past = f.bShort + f.bIvw + f.bOffer + f.bJoin;
+                          return (
+                            <tr key={r.requisitionId}>
+                              <td className="pbr-req">
+                                <Link className="link" to={`/requisitions/${r.requisitionId}`} title={`${r.reqCode} · ${r.recruiterName}`}>
+                                  {r.title}
+                                </Link>
+                              </td>
+                              {BUCKETS.map(([k, l]) => (
+                                <td key={l} className="rt num">
+                                  {f[k] ? <span className={`pbr-n ${k}`}>{f[k]}</span> : <span className="mu2">–</span>}
+                                </td>
+                              ))}
+                              <td className={`rt num${past === 0 ? ' pbr-risk' : ''}`} title={past === 0 ? 'Nobody past screening yet' : undefined}>
+                                {f.joined} of {r.openings}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="empty">No open requisitions.</div>
+                  )}
+                  <div className="mu mini" style={{ padding: '8px 16px 12px' }}>
+                    Active candidates on each open requisition by where they are now; rejected candidates are not counted. Filled = joined against openings (red: nobody past screening yet).
                   </div>
                 </section>
                 <section className="sec">

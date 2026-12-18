@@ -21,7 +21,7 @@
 .gfoot .sp{flex:1}
 .days-warn{color:#B05E00;font-weight:600}
 .rec-h{background:#fff;padding:12px 24px 0;border-bottom:1px solid var(--line)}
-.rec-title{display:flex;align-items:center;gap:12px;margin-top:6px}
+.rec-title{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap;row-gap:8px}
 .rec-title h1{font-size:20px;line-height:28px;font-weight:600;margin:0}
 .rec-title .code{font-weight:400;color:var(--mu)}
 .hfields{display:flex;gap:0;margin:12px 0 0}
@@ -637,6 +637,18 @@ a.btn{text-decoration:none}
 .sbar{display:flex;height:14px;gap:2px;background:var(--line2);border-radius:3px;overflow:hidden}
 .sbar i{display:block;height:100%}
 .sbar-row .num{text-align:right}
+.pbr{table-layout:fixed}
+.pbr th:first-child{width:28%}
+.pbr th{white-space:nowrap}
+.pbr th:not(:first-child){padding-left:6px;padding-right:6px}
+.pbr td.pbr-req{white-space:normal;line-height:18px;padding-top:6px;padding-bottom:6px}
+.pbr-n{display:inline-block;min-width:28px;padding:1px 7px;border-radius:6px;text-align:center;font-weight:600}
+.pbr-n.bScreen{background:#EEF1F4;color:#4A5563}
+.pbr-n.bShort{background:#E6F1FB;color:#0C447C}
+.pbr-n.bIvw{background:#CFE2F6;color:#0C447C}
+.pbr-n.bOffer{background:#E1F5EE;color:#085041}
+.pbr-n.bJoin{background:#EAF3DE;color:#27500A}
+.pbr-risk{color:var(--err);font-weight:600}
 .att-btn{width:100%;border:0;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .att-btn:hover{background:var(--hover)}
 .att-t{display:block}

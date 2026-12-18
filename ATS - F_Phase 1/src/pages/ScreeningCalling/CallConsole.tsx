@@ -93,6 +93,8 @@ export default function CallConsole() {
   const [call, setCall] = useState(0);
   const [screen, setScreen] = useState(1);
   const [callbackAt, setCallbackAt] = useState('');
+  /** Grid rows where Call back was chosen but no time yet: nothing is saved until the time is picked. */
+  const [pendingCb, setPendingCb] = useState<Record<number, boolean>>({});
   const [remark, setRemark] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -129,6 +131,12 @@ export default function CallConsole() {
       return;
     }
     const cb = callId === 4 ? (change.callbackAt !== undefined ? change.callbackAt : r.callbackAt ? r.callbackAt.slice(0, 16) : null) : null;
+    if (callId === 4 && !cb) {
+      setPendingCb((p) => ({ ...p, [r.applicationId]: true }));
+      setRowError({ id: r.applicationId, text: 'Choose the call-back time; it saves when you pick it.' });
+      return;
+    }
+    if (callId !== 4 && pendingCb[r.applicationId]) setPendingCb((p) => ({ ...p, [r.applicationId]: false }));
     if (cb && !isFutureDateTime(cb)) {
       setRowError({ id: r.applicationId, text: 'Choose a call-back time in the future.' });
       return;
@@ -140,10 +148,12 @@ export default function CallConsole() {
         applicationId: r.applicationId,
         callStatusId: callId,
         screeningStatusId: screenId,
-        remark: change.remark !== undefined ? change.remark : r.remark ?? null,
+        // Only a changed remark is sent; nothing (null) keeps the call history as it is.
+        remark: change.remark !== undefined ? change.remark : null,
         callbackAt: cb ? `${cb.slice(0, 16)}:00` : null,
       });
       await load();
+      setPendingCb((p) => ({ ...p, [r.applicationId]: false }));
       setRemarkDraft((d) => {
         const n = { ...d };
         delete n[r.applicationId];
@@ -171,6 +181,11 @@ export default function CallConsole() {
   }, [rows, q]);
   const pivotCount = (p: Pivot) => (p === 'all' ? searched.length : searched.filter((r) => groupOf(r) === p).length);
   const shown = pivot === 'all' ? searched : searched.filter((r) => groupOf(r) === pivot);
+  /** Grid edit: always alphabetical by candidate (then REQ code), so rows never jump when a status is saved. */
+  const gridRows = useMemo(
+    () => [...shown].sort((a, b) => a.candidateName.localeCompare(b.candidateName, undefined, { sensitivity: 'base' }) || a.reqCode.localeCompare(b.reqCode)),
+    [shown],
+  );
   const queue = useMemo(() => {
     const order = (r: ScreeningResponse) => GROUPS.findIndex(([g]) => g === groupOf(r));
     return [...shown].sort((a, b) => order(a) - order(b) || (a.callbackAt ?? '').localeCompare(b.callbackAt ?? '') || a.candidateName.localeCompare(b.candidateName));
@@ -349,11 +364,11 @@ export default function CallConsole() {
                 </tr>
               </thead>
               <tbody>
-                {queue.map((r) => {
+                {gridRows.map((r) => {
                   const x = extra[r.applicationId];
                   const busy = rowBusy === r.applicationId;
                   const draft = remarkDraft[r.applicationId];
-                  const callId = CALL_ID[r.callStatus] ?? 1;
+                  const callId = pendingCb[r.applicationId] ? 4 : (CALL_ID[r.callStatus] ?? 1);
                   return (
                     <tr key={r.applicationId} className={`r${busy ? ' busy' : ''}`}>
                       <td>
@@ -393,7 +408,7 @@ export default function CallConsole() {
                             disabled={busy}
                             onBlur={(e) => {
                               const v = e.target.value;
-                              if (v && v !== (r.callbackAt ?? '').slice(0, 16)) void saveRow(r, { callbackAt: v });
+                              if (v && v !== (r.callbackAt ?? '').slice(0, 16)) void saveRow(r, { call: 4, callbackAt: v });
                             }}
                           />
                         )}

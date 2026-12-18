@@ -33,16 +33,24 @@ export function FreezeTop({ children }: { children: ReactNode }) {
       const frozenBottom = SUITE_BAR_PX + el.offsetHeight;
       page.style.setProperty('--freeze-top', `${frozenBottom}px`);
       const next = mainTableBox(page);
-      if (box && box !== next) box.style.maxHeight = '';
+      if (box && box !== next) {
+        box.style.maxHeight = '';
+        box.style.minHeight = '';
+      }
       box = next;
       if (!box) return;
       // Space the page keeps below the box (padding, footers): the box must leave room for it.
-      const doc = document.documentElement;
-      const boxBottom = box.getBoundingClientRect().bottom + window.scrollY;
-      const below = Math.max(0, doc.scrollHeight - boxBottom);
-      const max = Math.max(MIN_BOX_PX, window.innerHeight - frozenBottom - GAP_PX - below);
+      // Fit the box between what is above it (header, tiles) and what the page keeps below it (footer, padding),
+      // so the box ends at the bottom of the window without making the page scroll.
+      const rect = box.getBoundingClientRect();
+      const outer = page.parentElement?.closest<HTMLElement>('.page') ?? page;
+      const below = Math.max(0, outer.getBoundingClientRect().bottom - rect.bottom);
+      const top = Math.max(rect.top + window.scrollY, frozenBottom + GAP_PX);
+      const max = Math.max(MIN_BOX_PX, window.innerHeight - top - below);
       const value = `${Math.floor(max)}px`;
+      // The box always reaches the bottom of the window (a short table leaves white space inside the box, not below it).
       if (box.style.maxHeight !== value) box.style.maxHeight = value;
+      if (box.style.minHeight !== value) box.style.minHeight = value;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(fit);
@@ -61,7 +69,10 @@ export function FreezeTop({ children }: { children: ReactNode }) {
       ro?.disconnect();
       mo.disconnect();
       if (frame) cancelAnimationFrame(frame);
-      if (box) box.style.maxHeight = '';
+      if (box) {
+        box.style.maxHeight = '';
+        box.style.minHeight = '';
+      }
       page.style.removeProperty('--freeze-top');
     };
   }, []);
