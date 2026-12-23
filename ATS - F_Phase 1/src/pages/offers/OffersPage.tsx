@@ -1,3 +1,4 @@
+import { noticeLabel } from '../../shared/helpers/notice';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
@@ -180,7 +181,7 @@ export default function OffersPage() {
                               </div>
                               <div>
                                 <small>Notice period</small>
-                                <b>{c.noticePeriod ?? '–'}</b>
+                                <b>{noticeLabel(c.noticePeriod, c.lastWorkingDay) ?? '–'}</b>
                               </div>
                               <div>
                                 <small>JD budget</small>

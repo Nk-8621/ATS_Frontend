@@ -1,3 +1,4 @@
+import { noticeShort } from '../../shared/helpers/notice';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Icon } from '../../shared/components/icon/Icon';
@@ -304,7 +305,7 @@ export default function ScheduleWizard({
             <div style={{ minWidth: 0, flex: 1 }}>
               <b className="ell">{candidate.candidateName}</b>
               <div className="sub ell">
-                {candidate.title} · {candidate.reqCode} · {candidate.experienceYrs} yrs{candidate.noticePeriod ? ` · ${candidate.noticePeriod} notice` : ''}
+                {candidate.title} · {candidate.reqCode} · {candidate.experienceYrs} yrs{candidate.noticePeriod ? ` · ${noticeShort(candidate.noticePeriod, candidate.lastWorkingDay)}` : ''}
               </div>
             </div>
             <div className="rt">
@@ -343,7 +344,7 @@ export default function ScheduleWizard({
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <b className="ell">{c.candidateName}</b>
                     <div className="sub ell">
-                      {c.title} · {c.experienceYrs} yrs{c.noticePeriod ? ` · ${c.noticePeriod} notice` : ''}
+                      {c.title} · {c.experienceYrs} yrs{c.noticePeriod ? ` · ${noticeShort(c.noticePeriod, c.lastWorkingDay)}` : ''}
                     </div>
                   </div>
                   <div className="rt">

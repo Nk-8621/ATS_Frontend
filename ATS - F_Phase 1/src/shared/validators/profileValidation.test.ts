@@ -61,6 +61,7 @@ describe('toProfileRequest', () => {
       currentCompany: null,
       expectedCtcLpa: null,
       noticePeriod: null,
+      lastWorkingDay: null,
       relevantExperienceYrs: null,
       primarySkills: null,
       secondarySkills: null,
@@ -145,5 +146,23 @@ describe('profile text rules', () => {
   });
   it('accepts normal values', () => {
     expect(validateProfile({ ...valid, location: 'Hyderabad, Telangana', qualification: 'B.Tech', currentCompany: 'Acme Pvt. Ltd.', noticePeriod: '30', primarySkills: 'C#, .NET' })).toEqual({});
+  });
+});
+
+describe('last working day (HR, 23 Dec)', () => {
+  const iso = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  it('is required with "In notice period", from today up to 6 months ahead', () => {
+    expect(validateProfile({ ...valid, noticePeriod: 'In notice period' }).lastWorkingDay).toMatch(/Enter the last working day/);
+    expect(validateProfile({ ...valid, noticePeriod: 'In notice period', lastWorkingDay: iso(-1) }).lastWorkingDay).toMatch(/passed/);
+    expect(validateProfile({ ...valid, noticePeriod: 'In notice period', lastWorkingDay: iso(200) }).lastWorkingDay).toMatch(/6 months/);
+    expect(validateProfile({ ...valid, noticePeriod: 'In notice period', lastWorkingDay: iso(20) }).lastWorkingDay).toBeUndefined();
+  });
+  it('is sent only with "In notice period"', () => {
+    expect(toProfileRequest({ ...valid, noticePeriod: 'In notice period', lastWorkingDay: iso(20) }).lastWorkingDay).toBe(iso(20));
+    expect(toProfileRequest({ ...valid, noticePeriod: '30 days', lastWorkingDay: iso(20) }).lastWorkingDay).toBeNull();
   });
 });

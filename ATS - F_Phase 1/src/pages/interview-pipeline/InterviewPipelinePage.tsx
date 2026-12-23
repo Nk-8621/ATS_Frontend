@@ -1,4 +1,4 @@
-import { clearsClient, clientNameProblem, correctionKind, type CorrectionKind, interviewStageBlock, roundsCancelledBy, isBackwardStage, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedMessage, panelRejectedRound, readyNextStage, skipMessage, stageBlockReason, suggestedNextStage } from '../../shared/helpers/stageRules';
+import { canSubmitToClient, clearsClient, clientNameProblem, correctionKind, type CorrectionKind, interviewStageBlock, roundsCancelledBy, isBackwardStage, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedMessage, panelRejectedRound, readyNextStage, skipMessage, stageBlockReason, suggestedNextStage } from '../../shared/helpers/stageRules';
 import { ROUND_SHORT, roundLevel, roundsAtLevel, STAGE_NAME, isClientStage } from '../../shared/constants/stages';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, type IvAction } from '../interviews/InterviewActions';
 import { errorMessage } from '../../shared/helpers/errors';
+import { formatDate } from '../../shared/helpers/dates';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/ConfirmDialog';
 
 /*
@@ -50,7 +51,7 @@ const nextRound = (i: PipelineItem): number | null => {
   if (!level) return null;
   const rounds = roundsAtLevel(level);
   if (rounds.length === 1) return rounds[0];
-  const client = isClientStage(i.stageId) || i.interviews.some((v) => roundLevel(v.stageId) === level - 1 && isClientStage(v.stageId));
+  const client = !!i.submittedToClient || isClientStage(i.stageId) || i.interviews.some((v) => roundLevel(v.stageId) === level - 1 && isClientStage(v.stageId));
   return client ? rounds[1] : rounds[0];
 };
 
@@ -63,6 +64,8 @@ type StepAction =
   | { kind: 'record'; interviewId: number }
   /** Shortlisted: ask whether the candidate goes to Interview Schedule or Client Submitted. */
   | { kind: 'track' }
+  /** After internal Round 1 / Round 2 on a client hire: ask whether the profile goes to the client first (23 Dec). */
+  | { kind: 'askClient' }
   | { kind: 'offers' };
 type Step = { icon: IconName; text: string; tone: 'act' | 'warn' | 'info' | 'ok' | 'mu'; action?: StepAction };
 
@@ -97,6 +100,8 @@ export function pipelineNextStep(i: PipelineItem): Step {
   const ready = readyNextStage(i.stageId, i.interviews);
   if (ready) return moveTo(ready)!;
   const nr = nextRound(i);
+  // Client hire, internal round done: ask "submit to client?" before scheduling the next round.
+  if (nr && canSubmitToClient(i)) return { icon: 'calendar-plus', text: `Schedule ${STAGE_NAME[nr]}`, tone: 'act', action: { kind: 'askClient' } };
   if (nr) return { icon: 'calendar-plus', text: `Schedule ${STAGE_NAME[nr]}`, tone: 'act', action: { kind: 'schedule' } };
   return moveTo(suggestedNextStage(i.stageId), 'badge-check') ?? { icon: 'list-checks', text: 'Decide: select or reject', tone: 'act' };
 }
@@ -204,6 +209,28 @@ export default function InterviewPipelinePage() {
     requisitionsService.list().then(setRequisitions).catch(() => setRequisitions([]));
     if (isHr) usersService.recruiters().then(setRecruiters).catch(() => setRecruiters([]));
   }, [user, isHr]);
+
+  /** "Submit to client?" asked before the next round after internal Round 1 / Round 2 (23 Dec). */
+  const [askDlg, setAskDlg] = useState<{ item: PipelineItem; submit: boolean; client: string; error?: string } | null>(null);
+  const submitToClient = async (item: PipelineItem, client: string) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const updated = await pipelineService.submitToClient(item.applicationId, client);
+      replaceItems([updated]);
+      setNotice({
+        kind: 'success',
+        text:
+          item.stageId === 4
+            ? `${item.candidateName} submitted to ${client}. Schedule Client Round 2 when the client gives a date.`
+            : `${item.candidateName} submitted to ${client}. The HR Round is the client's manager round.`,
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const replaceItems = (updated: PipelineItem[]) =>
     setItems((list) => list.map((i) => updated.find((u) => u.applicationId === i.applicationId) ?? i));
@@ -354,6 +381,7 @@ export default function InterviewPipelinePage() {
       else if (a.kind === 'track') {
         openTrack([i.applicationId], 3, true);
       }
+      else if (a.kind === 'askClient') setAskDlg({ item: i, submit: false, client: i.requisitionClientName ?? '' });
       else navigate('/offers');
     };
     return s.action ? (
@@ -662,7 +690,12 @@ export default function InterviewPipelinePage() {
                       </td>
                       <td>
                         {stageSelect(i)}
-                        {isClientStage(i.stageId) && i.submittedToClient && <div className="mu mini" style={{ marginTop: 3 }}>Client: {i.submittedToClient}</div>}
+                        {i.submittedToClient && (isClientStage(i.stageId) || i.submittedToClientOn) && (
+                          <div className="mu mini" style={{ marginTop: 3 }}>
+                            {isClientStage(i.stageId) ? 'Client' : 'Submitted to'}: {i.submittedToClient}
+                            {i.submittedToClientOn ? ` · ${formatDate(i.submittedToClientOn)}` : ''}
+                          </div>
+                        )}
                       </td>
                       {showInterviews && (
                         <td>
@@ -745,6 +778,72 @@ export default function InterviewPipelinePage() {
           <div className="mu" style={{ marginTop: 8 }}>
             Any round after {stageName(corrDlg.stageId)} will have to be booked again. The change is recorded in the activity.
           </div>
+        </ConfirmDialog>
+      )}
+      {askDlg && (
+        <ConfirmDialog
+          title={`${STAGE_NAME[nextRound(askDlg.item) ?? 5]} for ${askDlg.item.candidateName}`}
+          confirmText={askDlg.submit ? 'Submit to client' : `Schedule ${STAGE_NAME[nextRound(askDlg.item) ?? 5]}`}
+          busy={busy}
+          onCancel={() => setAskDlg(null)}
+          onConfirm={() => {
+            const { item, submit } = askDlg;
+            const client = askDlg.client.trim();
+            if (submit) {
+              const problem = clientNameProblem(client);
+              if (problem) {
+                setAskDlg({ ...askDlg, error: problem });
+                return;
+              }
+              setAskDlg(null);
+              void submitToClient(item, client);
+            } else {
+              setAskDlg(null);
+              setAction({ kind: 'schedule', preset: { applicationId: item.applicationId } });
+            }
+          }}
+        >
+          <div style={{ marginBottom: 10 }}>Is the profile being sent to the client before the next round?</div>
+          <div role="radiogroup" aria-label="Submit to client" style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+            {[
+              { submit: false, title: `No, schedule internal ${STAGE_NAME[nextRound(askDlg.item) ?? 5]}`, hint: 'Our own panel takes the next round.' },
+              {
+                submit: true,
+                title: 'Yes, submit to the client',
+                hint:
+                  askDlg.item.stageId === 4
+                    ? "The client's round is Client Round 2: book it when the client gives a date. Then the HR Round."
+                    : "The HR Round is the client's manager round.",
+              },
+            ].map((o) => (
+              <label key={String(o.submit)} className="chk" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                <input type="radio" name="ask-client" checked={askDlg.submit === o.submit} onChange={() => setAskDlg({ ...askDlg, submit: o.submit, error: undefined })} />
+                <span>
+                  <b>{o.title}</b>
+                  <span className="mu" style={{ display: 'block' }}>
+                    {o.hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {askDlg.submit && (
+            <label className="fld" style={{ display: 'block' }}>
+              <span className="lbl">
+                Client name <span className="req">*</span>
+              </span>
+              <input
+                className="inp"
+                maxLength={150}
+                value={askDlg.client}
+                placeholder="e.g. Infosys"
+                autoFocus
+                onChange={(e) => setAskDlg({ ...askDlg, client: e.target.value, error: undefined })}
+              />
+              <span className="mu mini">Prefilled from the requisition; change it if the profile goes to another client.</span>
+              {askDlg.error && <span className="ferr" style={{ display: 'block' }}>{askDlg.error}</span>}
+            </label>
+          )}
         </ConfirmDialog>
       )}
       {trackDlg && (

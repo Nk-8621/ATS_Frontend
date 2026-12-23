@@ -156,9 +156,30 @@ export function stageBlockReason(stages: StageLike[], isHr: boolean, fromStageId
   return null;
 }
 
+/**
+ * Can the profile be sent to the client now (agreed 23 Dec)? After a completed, recommended internal Round 1 or Round 2,
+ * on a client-hire requisition, before the next round is booked and if it was not sent already.
+ * After Round 1 the client's round is Client Round 2; after Round 2 the HR Round is the client's manager round.
+ */
+export function canSubmitToClient(i: {
+  stageId: number;
+  isClientHire?: boolean;
+  submittedToClient?: string | null;
+  interviews: { stageId: number; status?: string; feedback?: string | null; outcome?: string | null }[];
+}): boolean {
+  if (i.isClientHire === false || i.submittedToClient) return false;
+  if (i.stageId !== STAGE.Round1 && i.stageId !== STAGE.Round2) return false;
+  const round = i.interviews.find((r) => r.stageId === i.stageId);
+  if (!round || !isRoundCompleted(round) || isRejectedOutcome(round.outcome)) return false;
+  return !i.interviews.some((r) => roundLevelOf(r.stageId) > roundLevelOf(i.stageId));
+}
+
+/** A panel result that ends the journey: "Not Recommend" (HR's form, 23 Dec) or "Rejected" (feedback given before). */
+export const isRejectedOutcome = (outcome: string | null | undefined) => outcome === 'Not Recommend' || outcome === 'Rejected';
+
 /** The round an interview panel rejected the candidate in, if any: such a candidate can only be moved to Rejected. */
 export function panelRejectedRound(rounds: { roundName: string; status?: string; outcome?: string | null }[]): string | null {
-  return rounds.find((r) => r.outcome === 'Rejected' && (r.status === undefined || r.status === 'Completed'))?.roundName ?? null;
+  return rounds.find((r) => isRejectedOutcome(r.outcome) && (r.status === undefined || r.status === 'Completed'))?.roundName ?? null;
 }
 
 export const panelRejectedMessage = (roundName: string) =>

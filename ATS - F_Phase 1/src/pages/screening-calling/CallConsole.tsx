@@ -1,3 +1,4 @@
+import { noticeLabel } from '../../shared/helpers/notice';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -549,7 +550,7 @@ export default function CallConsole() {
                         ['Current company', detail?.currentCompany ?? '–'],
                         ['Current CTC', detail ? lpa(detail.ctcLpa) : '…'],
                         ['Expected CTC', detail ? lpa(detail.expectedCtcLpa) : '…'],
-                        ['Notice period', detail?.noticePeriod ?? '–'],
+                        ['Notice period', noticeLabel(detail?.noticePeriod, detail?.lastWorkingDay) ?? '–'],
                         ['Location', detail?.location ?? '–'],
                         ['Qualification', detail?.qualification ?? '–'],
                         ['JD budget', jd?.budgetRange ?? '–'],

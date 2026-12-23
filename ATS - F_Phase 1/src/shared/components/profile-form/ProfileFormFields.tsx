@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { PAN_EXTENSIONS, PROFILE_LIMITS, RESUME_EXTENSIONS, type ProfileFormValues } from '../../validators/profileValidation';
 import { Field } from '../field/Field';
+import { IN_NOTICE, LAST_WORKING_DAY_MAX_DAYS } from '../../helpers/notice';
+import { todayIso } from '../../helpers/dates';
 import { Icon } from '../icon/Icon';
 import type { ProfileForm } from './useProfileForm';
 
-const NOTICE_OPTIONS = ['Immediate', '15 days', '30 days', '45 days', '60 days', '90 days'];
+const NOTICE_OPTIONS = ['Immediate', '15 days', '30 days', '45 days', '60 days', '90 days', IN_NOTICE];
 
 /**
  * The candidate profile fields, grouped as in Concept 02: Resume, Personal details, Professional details, PAN copy.
@@ -181,6 +183,18 @@ export function ProfileFormFields({
               ))}
             </select>
           </Field>
+          {values.noticePeriod === IN_NOTICE && (
+            <Field label="Last working day" htmlFor={id('lwd')} error={errors.lastWorkingDay} required hint="At the current company; up to 6 months from today.">
+              <input
+                id={id('lwd')}
+                type="date"
+                min={todayIso()}
+                max={todayIso(LAST_WORKING_DAY_MAX_DAYS)}
+                value={values.lastWorkingDay}
+                onChange={(e) => setField('lastWorkingDay', e.target.value)}
+              />
+            </Field>
+          )}
           <Field label="Current company" htmlFor={id('comp')} error={errors.currentCompany} fromResume={cv('currentCompany')}>
             <input id={id('comp')} value={values.currentCompany} maxLength={PROFILE_LIMITS.currentCompany} placeholder="Company" onChange={(e) => setField('currentCompany', e.target.value)} />
           </Field>

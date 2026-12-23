@@ -11,6 +11,8 @@ import { mockPipeline } from './mock/mockPipeline';
   PATCH /api/pipeline/stage                                     <- { applicationIds, stageId, clientName? } -> PipelineItem[]
   PUT   /api/pipeline/{applicationId}/interviews/{stageId}      <- SaveInterviewRequest -> PipelineItem
         (stageId 4 = Round 1, 5 = Round 2, 6 = HR Round)
+  POST  /api/pipeline/{applicationId}/submit-to-client          <- { clientName } -> PipelineItem
+        (after internal Round 1 or Round 2; the next round is then the client's)
 */
 const live = {
   list: (filters: { requisitionId?: number; recruiterUserId?: number } = {}) => {
@@ -26,6 +28,8 @@ const live = {
     httpService.patch<PipelineItem[]>(apis.pipelineStage, { applicationIds, stageId, clientName }),
   saveInterview: (applicationId: number, stageId: number, body: SaveInterviewRequest) =>
     httpService.put<PipelineItem>(apis.pipelineInterview(applicationId, stageId), body),
+  submitToClient: (applicationId: number, clientName: string) =>
+    httpService.post<PipelineItem>(apis.pipelineSubmitToClient(applicationId), { clientName }),
 };
 
 export const pipelineService = environment.useMocks ? mockPipeline : live;

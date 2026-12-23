@@ -1,3 +1,4 @@
+import { noticeLabel } from '../../shared/helpers/notice';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActionMenu, type MenuAction } from '../../shared/components/action-menu/ActionMenu';
@@ -313,7 +314,7 @@ export default function CandidatePage() {
                     ['Current company', c.currentCompany],
                     ['Current CTC', c.ctcLpa !== null ? `${c.ctcLpa} LPA` : null],
                     ['Expected CTC', c.expectedCtcLpa !== null ? `${c.expectedCtcLpa} LPA` : null],
-                    ['Notice period', c.noticePeriod],
+                    ['Notice period', noticeLabel(c.noticePeriod, c.lastWorkingDay)],
                     ['Current location', c.location],
                     ['Preferred location', c.preferredLocation ?? null],
                     ['Qualification', c.qualification ? `${c.qualification}${c.yearOfPassing ? ` (${c.yearOfPassing})` : ''}` : c.yearOfPassing ? `Passed ${c.yearOfPassing}` : null],

@@ -1,7 +1,7 @@
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Icon, type IconName } from '../../shared/components/icon/Icon';
 import { Pill, type PillTone } from '../../shared/components/pill/Pill';
-import type { InterviewListItem, InterviewMode, PanelMember, Recommendation, RoundType } from '../../shared/models/interviews';
+import type { InterviewListItem, InterviewMode, LegacyRecommendation, PanelMember, Recommendation, RoundType } from '../../shared/models/interviews';
 
 /* Shared pieces of the Interviews module (same wording and options as the approved prototype). */
 
@@ -30,12 +30,18 @@ export const LOCATIONS = [
   'Pune office · Meeting room 2',
   'Client office (address in notes)',
 ];
+/** HR's feedback form (23 Dec). Not Recommend stops the process. */
 export const RECOMMENDATIONS: { value: Recommendation; tone: PillTone; text: string }[] = [
-  { value: 'Selected', tone: 'ok', text: 'Strong fit. Move to the offer stage.' },
-  { value: 'Further round', tone: 'info', text: 'Clears this round. Continue to the next round.' },
-  { value: 'On hold', tone: 'warn', text: 'Undecided. Park and decide later.' },
-  { value: 'Rejected', tone: 'err', text: 'Not a fit. Stop the process.' },
+  { value: 'Strongly Recommend', tone: 'ok', text: 'Strong fit. Move ahead with confidence.' },
+  { value: 'Recommend', tone: 'info', text: 'Clears this round. Continue to the next step.' },
+  { value: 'Not Recommend', tone: 'err', text: 'Not a fit. Stop the process.' },
 ];
+/** Feedback given before 23 Dec. */
+const LEGACY_TONES: Record<LegacyRecommendation, PillTone> = { Selected: 'ok', 'Further round': 'info', 'On hold': 'warn', Rejected: 'err' };
+/** A recommendation counted on HR's scale (older values mapped: Rejected → Not Recommend, the rest → Recommend). */
+export const currentRecommendation = (value: string | null | undefined): Recommendation | null =>
+  !value ? null : RECOMMENDATIONS.some((r) => r.value === value) ? (value as Recommendation) : value === 'Rejected' ? 'Not Recommend' : 'Recommend';
+export const isCurrentRecommendation = (value: string | null | undefined): value is Recommendation => RECOMMENDATIONS.some((r) => r.value === value);
 export const SCALE = ['', 'Poor', 'Below average', 'Average', 'Good', 'Excellent'];
 export const CANCEL_REASONS = ['Candidate unavailable', 'Interviewer unavailable', 'Candidate withdrew', 'Position on hold', 'Other'];
 export const NO_SHOW_REASONS = ['Candidate did not join', 'Candidate joined very late', 'Connectivity issue'];
@@ -109,7 +115,7 @@ export function StatusPill({ v }: { v: InterviewListItem }) {
 export function RecPill({ value }: { value: string | null }) {
   if (!value) return <span className="mu2">–</span>;
   const r = RECOMMENDATIONS.find((x) => x.value === value);
-  return <Pill tone={r?.tone ?? 'gray'}>{value}</Pill>;
+  return <Pill tone={r?.tone ?? LEGACY_TONES[value as LegacyRecommendation] ?? 'gray'}>{value}</Pill>;
 }
 
 export function Stars({ value }: { value: number }) {
@@ -184,6 +190,32 @@ export function detailsText(v: InterviewListItem, candidateNote?: string | null)
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** The message the recruiter sends the candidate after booking (HR, 23 Dec): no panel names; the JD file goes with it. */
+export function inviteText(v: InterviewListItem & { candidateNote?: string | null; scheduledByName?: string; candidate?: { jdFileName?: string | null } }): string {
+  const at = parseLocal(v.scheduledAt);
+  const where =
+    v.mode === 'Online'
+      ? [`Mode: Online (${v.platform ?? 'video call'})`, `Meeting link: ${v.meetingLink ?? ''}`]
+      : v.mode === 'Offline'
+        ? ['Mode: In person', `Venue: ${v.location ?? ''}`]
+        : ['Mode: Telephonic', `You will get a call from +91 ${v.contactPhone ?? ''}.`];
+  return [
+    `Dear ${v.candidateName},`,
+    '',
+    `Your ${v.roundName} interview for the ${v.title} role is scheduled as below.`,
+    '',
+    `Date: ${dayLabel(at)}`,
+    `Time: ${timeRange(v)} IST (${v.durationMin} minutes)`,
+    ...where,
+    ...(v.mode !== 'Telephonic' && v.contactPhone ? [`Contact: +91 ${v.contactPhone}`] : []),
+    ...(v.candidateNote ? ['', v.candidateNote] : []),
+    ...(v.candidate?.jdFileName ? ['', 'Please find the job description attached.'] : []),
+    '',
+    'Regards,',
+    v.scheduledByName || 'CarbyneTech Recruitment',
+  ].join('\n');
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');

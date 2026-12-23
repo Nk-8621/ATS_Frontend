@@ -6,6 +6,7 @@ import { mockDelay } from './mockStore';
 import { requisitionsService } from '../requisitions.service';
 import type {
   CreateJobDescriptionRequest,
+  JdExtract,
   JdFile,
   JdListItem,
   JobDescription,
@@ -135,5 +136,24 @@ export const mockJobDescriptions = {
     const row = find(requisitionId);
     row.jdFile = { documentId: nextDocumentId++, fileName: file.name };
     return { ...row.jdFile };
+  },
+
+  async getFile(requisitionId: number): Promise<{ blob: Blob; fileName: string | null }> {
+    await mockDelay();
+    const row = find(requisitionId);
+    if (!row.jdFile) throw new ApiError(404, 'No JD file is attached to this requisition.');
+    return { blob: new Blob(['Sample JD (demo data)'], { type: 'text/plain' }), fileName: row.jdFile.fileName };
+  },
+
+  /** Sample-data mode: pretends the file lists these skills and duties. */
+  async extract(file: File): Promise<JdExtract> {
+    await mockDelay();
+    if (!/\.(pdf|docx)$/i.test(file.name)) throw new ApiError(400, 'Please correct the highlighted fields.', { file: ['Key skills and responsibilities can be read from PDF or DOCX files.'] });
+    return {
+      keySkills: 'C#, .NET Core, SQL Server, REST APIs',
+      responsibilities: 'Build and maintain web APIs\nWrite unit tests\nReview code with the team',
+      foundFields: ['keySkills', 'responsibilities'],
+      hasText: true,
+    };
   },
 };

@@ -13,6 +13,7 @@ export interface CandidateListItem {
   ctcLpa: number | null;
   expectedCtcLpa: number | null;
   noticePeriod: string | null;
+  lastWorkingDay?: string | null;
   relevantExperienceYrs?: number | null;
   primarySkills?: string | null;
   secondarySkills?: string | null;

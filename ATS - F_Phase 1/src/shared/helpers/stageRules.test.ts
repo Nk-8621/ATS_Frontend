@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENT_HIRE_ONLY, clearsClient, clientNameProblem, correctionBlock, correctionKind, roundsCancelledBy, interviewStageBlock, isBackwardStage, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, nextStagesOf, panelRejectedRound, readyNextStage, stageBlockReason, suggestedNextStage } from './stageRules';
+import { canSubmitToClient, isRejectedOutcome, CLIENT_HIRE_ONLY, clearsClient, clientNameProblem, correctionBlock, correctionKind, roundsCancelledBy, interviewStageBlock, isBackwardStage, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, nextStagesOf, panelRejectedRound, readyNextStage, stageBlockReason, suggestedNextStage } from './stageRules';
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((stageId) => ({ stageId })); // Shortlisted … Joined, Rejected
 
@@ -158,5 +158,33 @@ describe("HR Manager's corrections: back, reopen, switch (23 Dec)", () => {
     expect(clearsClient(11, 3)).toBe(true);
     expect(clearsClient(12, 4)).toBe(true);
     expect(clearsClient(12, 11)).toBe(false);
+  });
+});
+
+describe("HR's feedback form (23 Dec)", () => {
+  it('Not Recommend ends the journey like Rejected did', () => {
+    expect(isRejectedOutcome('Not Recommend')).toBe(true);
+    expect(isRejectedOutcome('Rejected')).toBe(true);
+    expect(isRejectedOutcome('Recommend')).toBe(false);
+    expect(isRejectedOutcome('Strongly Recommend')).toBe(false);
+    expect(panelRejectedRound([{ roundName: 'Round 1', status: 'Completed', outcome: 'Not Recommend' }])).toBe('Round 1');
+    expect(panelRejectedRound([{ roundName: 'Round 1', status: 'Completed', outcome: 'Recommend' }])).toBeNull();
+  });
+});
+
+describe('client submission after internal Round 1 / Round 2 (23 Dec)', () => {
+  const r1 = { stageId: 4, status: 'Completed', feedback: 'ok', outcome: 'Recommend' };
+  const base = { stageId: 4, isClientHire: true, submittedToClient: null, interviews: [r1] };
+  it('offered after a completed, recommended internal round, before the next round is booked', () => {
+    expect(canSubmitToClient(base)).toBe(true);
+    expect(canSubmitToClient({ ...base, stageId: 5, interviews: [r1, { ...r1, stageId: 5 }] })).toBe(true);
+  });
+  it('not offered otherwise', () => {
+    expect(canSubmitToClient({ ...base, isClientHire: false })).toBe(false);
+    expect(canSubmitToClient({ ...base, submittedToClient: 'Wipro' })).toBe(false);
+    expect(canSubmitToClient({ ...base, interviews: [{ ...r1, status: 'Held', feedback: null }] })).toBe(false);
+    expect(canSubmitToClient({ ...base, interviews: [{ ...r1, outcome: 'Not Recommend' }] })).toBe(false);
+    expect(canSubmitToClient({ ...base, interviews: [r1, { stageId: 5, status: 'Scheduled', feedback: null }] })).toBe(false);
+    expect(canSubmitToClient({ ...base, stageId: 12, interviews: [{ ...r1, stageId: 12 }] })).toBe(false);
   });
 });

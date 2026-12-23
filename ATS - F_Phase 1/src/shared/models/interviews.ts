@@ -4,7 +4,10 @@
 export type InterviewStatus = 'Scheduled' | 'Held' | 'Completed' | 'Cancelled' | 'NoShow';
 export type InterviewMode = 'Online' | 'Offline' | 'Telephonic';
 export type RoundType = 'Technical' | 'Managerial' | 'HR' | 'Client';
-export type Recommendation = 'Selected' | 'Further round' | 'On hold' | 'Rejected';
+/** HR's feedback form (23 Dec). */
+export type Recommendation = 'Strongly Recommend' | 'Recommend' | 'Not Recommend';
+/** Feedback given before 23 Dec keeps these values. */
+export type LegacyRecommendation = 'Selected' | 'Further round' | 'On hold' | 'Rejected';
 
 export interface PanelMember {
   interviewerId: number;
@@ -39,7 +42,7 @@ export interface InterviewListItem {
   contactPhone: string | null;
   status: InterviewStatus;
   rescheduleCount: number;
-  outcome: Recommendation | null;
+  outcome: Recommendation | LegacyRecommendation | null;
   averageRating: number | null;
   cancelReason: string | null;
   cancelledOn: string | null;
@@ -62,7 +65,7 @@ export interface Scorecard {
   interviewerId: number;
   interviewerName: string;
   overallRating: number;
-  recommendation: Recommendation;
+  recommendation: Recommendation | LegacyRecommendation;
   strengths: string;
   improvements: string | null;
   comments: string;
@@ -93,6 +96,10 @@ export interface InterviewCandidate {
   requisitionLocation: string;
   hasResume: boolean;
   hasPan: boolean;
+  /** The requisition's JD file name, if attached (sent to the candidate with the invite). */
+  jdFileName?: string | null;
+  /** In notice period: the last working day ("2027-01-15"). */
+  lastWorkingDay?: string | null;
 }
 
 export interface InterviewDetail extends InterviewListItem {
@@ -133,6 +140,7 @@ export interface SchedulableCandidate {
   candidateName: string;
   experienceYrs: number;
   noticePeriod: string | null;
+  lastWorkingDay?: string | null;
   requisitionId: number;
   reqCode: string;
   title: string;

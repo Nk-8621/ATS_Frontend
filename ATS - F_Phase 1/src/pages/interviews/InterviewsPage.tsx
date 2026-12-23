@@ -13,6 +13,7 @@ import { useToast } from '../../shared/components/toast/Toast';
 import type { UserSummary } from '../../shared/models/common';
 import type { InterviewListItem, Interviewer, RoundType } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
+import { isRejectedOutcome } from '../../shared/helpers/stageRules';
 import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, interviewMenu, type IvAction } from './InterviewActions';
@@ -23,6 +24,7 @@ import {
   MODE_ICON,
   ModeLine,
   RECOMMENDATIONS,
+  currentRecommendation,
   ROUND_TYPES,
   RecPill,
   StatusPill,
@@ -275,7 +277,7 @@ function Dashboard({
     ['Scheduled this month', month, 'all rounds, all statuses', () => goList('all')],
     ["Today's interviews", today.length, `${today.filter((r) => r.s !== 'up').length} done · ${today.filter((r) => inProgress(r.v)).length} in progress`, () => goCal(now)],
     ['Upcoming', up.length, `${up.filter((r) => dayDiff(at(r)) <= 7).length} in the next 7 days`, () => goList('upcoming')],
-    ['Completed', done.length, `${done.filter((r) => r.v.outcome === 'Selected' || r.v.outcome === 'Further round').length} cleared`, () => goList('done')],
+    ['Completed', done.length, `${done.filter((r) => r.v.outcome && !isRejectedOutcome(r.v.outcome) && r.v.outcome !== 'On hold').length} cleared`, () => goList('done')],
     ['Status / feedback pending', due.length, due.length ? `${due.filter(overdue).length} over 24 h` : 'all clear', () => goList('pending'), due.length ? 'warn' : ''],
     ['Cancelled / rescheduled', cx + rs + ns, `${cx} cancelled · ${rs} rescheduled · ${ns} no-show`, () => goList('cx')],
   ];
@@ -301,7 +303,7 @@ function Dashboard({
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
   const lmx = Math.max(1, ...load.map((x) => x[1]));
-  const outcomes = RECOMMENDATIONS.map((r) => [r, done.filter((x) => x.v.outcome === r.value).length] as const);
+  const outcomes = RECOMMENDATIONS.map((r) => [r, done.filter((x) => currentRecommendation(x.v.outcome) === r.value).length] as const);
   const omx = Math.max(1, ...outcomes.map((x) => x[1]));
 
   return (

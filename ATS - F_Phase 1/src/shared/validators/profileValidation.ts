@@ -2,6 +2,8 @@ import type { CandidateProfile, SaveProfileRequest } from '../models/common';
 
 /** Same limits as the API (ProfileLimits) and the Candidates table. */
 import { type TextKind, textProblem } from './textRules';
+import { IN_NOTICE, LAST_WORKING_DAY_MAX_DAYS } from '../helpers/notice';
+import { todayIso } from '../helpers/dates';
 
 export const PROFILE_LIMITS = {
   fullName: 100,
@@ -32,6 +34,8 @@ export interface ProfileFormValues {
   currentCompany: string;
   expectedCtcLpa: string;
   noticePeriod: string;
+  /** Only with "In notice period": "2027-01-15". */
+  lastWorkingDay: string;
   relevantExperienceYrs: string;
   primarySkills: string;
   secondarySkills: string;
@@ -54,6 +58,7 @@ export const emptyProfileForm: ProfileFormValues = {
   currentCompany: '',
   expectedCtcLpa: '',
   noticePeriod: '',
+  lastWorkingDay: '',
   relevantExperienceYrs: '',
   primarySkills: '',
   secondarySkills: '',
@@ -125,6 +130,13 @@ export function validateProfile(values: ProfileFormValues): ProfileFormErrors {
     errors.currentCompany = `Keep the company under ${PROFILE_LIMITS.currentCompany} characters.`;
   if (values.noticePeriod.trim().length > PROFILE_LIMITS.noticePeriod)
     errors.noticePeriod = `Keep the notice period under ${PROFILE_LIMITS.noticePeriod} characters.`;
+  // In notice period (HR, 23 Dec): the last working day, from today up to 6 months ahead.
+  if (values.noticePeriod === IN_NOTICE) {
+    const lwd = values.lastWorkingDay.trim();
+    if (!lwd) errors.lastWorkingDay = 'Enter the last working day.';
+    else if (lwd < todayIso()) errors.lastWorkingDay = 'The last working day has passed. Choose Immediate as the notice period, or a new date.';
+    else if (lwd > todayIso(LAST_WORKING_DAY_MAX_DAYS)) errors.lastWorkingDay = 'Keep the last working day within 6 months from today.';
+  }
 
   const rel = toNumber(values.relevantExperienceYrs);
   if (rel !== null) {
@@ -189,6 +201,7 @@ export function toProfileRequest(values: ProfileFormValues): SaveProfileRequest 
     currentCompany: text(values.currentCompany),
     expectedCtcLpa: values.expectedCtcLpa.trim() ? Math.round(Number(values.expectedCtcLpa) * 100) / 100 : null,
     noticePeriod: text(values.noticePeriod),
+    lastWorkingDay: values.noticePeriod === IN_NOTICE && values.lastWorkingDay.trim() ? values.lastWorkingDay.trim() : null,
     relevantExperienceYrs: values.relevantExperienceYrs.trim() ? Math.round(Number(values.relevantExperienceYrs) * 10) / 10 : null,
     primarySkills: text(values.primarySkills),
     secondarySkills: text(values.secondarySkills),
@@ -212,6 +225,7 @@ export function toProfileForm(p: CandidateProfile): ProfileFormValues {
     currentCompany: p.currentCompany ?? '',
     expectedCtcLpa: p.expectedCtcLpa == null ? '' : String(p.expectedCtcLpa),
     noticePeriod: p.noticePeriod ?? '',
+    lastWorkingDay: p.lastWorkingDay ?? '',
     relevantExperienceYrs: p.relevantExperienceYrs == null ? '' : String(p.relevantExperienceYrs),
     primarySkills: p.primarySkills ?? '',
     secondarySkills: p.secondarySkills ?? '',

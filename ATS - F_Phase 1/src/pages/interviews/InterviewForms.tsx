@@ -12,6 +12,7 @@ import {
   DURATIONS,
   NO_SHOW_REASONS,
   RECOMMENDATIONS,
+  isCurrentRecommendation,
   RESCHEDULE_REASONS,
   SCALE,
   dayLabel,
@@ -358,7 +359,8 @@ export function ScorecardForm({
     const ex = detail.scorecards.find((s) => s.interviewerId === pid);
     setRatings(Object.fromEntries((ex?.ratings ?? []).map((r) => [r.criterion, r.rating])));
     setOverall(ex?.overallRating ?? 0);
-    setRec(ex?.recommendation ?? '');
+    // Older scorecards (Selected / Further round / On hold / Rejected) choose again on HR's scale.
+    setRec(ex && isCurrentRecommendation(ex.recommendation) ? ex.recommendation : '');
     setStrengths(ex?.strengths ?? '');
     setImprove(ex?.improvements ?? '');
     setComments(ex?.comments ?? '');

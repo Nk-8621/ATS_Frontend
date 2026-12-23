@@ -1,6 +1,7 @@
+import { noticeLabel } from '../../shared/helpers/notice';
 import { useCallback, useEffect, useState } from 'react';
 import { STAGE_ID_BY_NAME, STAGE_NAME } from '../../shared/constants/stages';
-import { nextStagesOf } from '../../shared/helpers/stageRules';
+import { isRejectedOutcome, nextStagesOf } from '../../shared/helpers/stageRules';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -15,6 +16,7 @@ import { formatDate } from '../../shared/helpers/dates';
 import type { InterviewDetail, InterviewListItem } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
 import { pipelineService } from '../../shared/services/api/pipeline.service';
+import { jobDescriptionsService } from '../../shared/services/api/job-descriptions.service';
 import { InterviewActionHost, interviewMenu, type IvAction } from './InterviewActions';
 import {
   MODE_ICON,
@@ -24,6 +26,7 @@ import {
   StatusPill,
   dayLabel,
   detailsText,
+  inviteText,
   endOf,
   errorText,
   canMarkHeld,
@@ -154,7 +157,7 @@ export default function InterviewDetailsPage() {
   /** After this round is completed (not rejected): move the candidate to this round's stage, or to Selected after the HR Round. */
   const candidateStageId = stage ? STAGE_ID_BY_NAME[stage] ?? null : null;
   const nextId =
-    d.status !== 'Completed' || d.outcome === 'Rejected'
+    d.status !== 'Completed' || isRejectedOutcome(d.outcome)
       ? undefined
       : nextStagesOf(candidateStageId).includes(d.stageId)
         ? d.stageId
@@ -349,6 +352,60 @@ export default function InterviewDetailsPage() {
               </div>
             </section>
 
+            {/* invite for the candidate (HR, 23 Dec): the recruiter sends it with the JD file */}
+            {!cx && d.status === 'Scheduled' && (
+              <section className="sec">
+                <div className="sec-h">
+                  <h3>Invite for the candidate</h3>
+                  <span className="sp" />
+                  <button
+                    type="button"
+                    className="cb"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(inviteText(d)).catch(() => undefined);
+                      toast('Invite copied');
+                    }}
+                  >
+                    <Icon name="copy" size={15} />
+                    Copy invite
+                  </button>
+                  {d.candidate.jdFileName && (
+                    <button
+                      type="button"
+                      className="cb"
+                      onClick={() => {
+                        jobDescriptionsService
+                          .getFile(d.requisitionId)
+                          .then((f) => {
+                            const url = URL.createObjectURL(f.blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = f.fileName ?? d.candidate.jdFileName ?? 'JD';
+                            a.click();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                          })
+                          .catch((e) => toast(errorText(e), 'error'));
+                      }}
+                    >
+                      <Icon name="download" size={15} />
+                      Download JD
+                    </button>
+                  )}
+                </div>
+                <div className="sec-b">
+                  <pre className="notebox" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: 0 }}>
+                    {inviteText(d)}
+                  </pre>
+                  <div className="hint-line">
+                    <Icon name="info" size={14} />
+                    {d.candidate.jdFileName
+                      ? `Send this to ${d.candidateName} (${d.candidate.email}) from Outlook or WhatsApp with the JD file ${d.candidate.jdFileName}.`
+                      : 'No JD file is attached to this requisition. Attach it on Job descriptions to send it with the invite.'}
+                  </div>
+                </div>
+              </section>
+            )}
+
             {/* panel */}
             <section className="sec">
               <div className="sec-h">
@@ -447,7 +504,7 @@ export default function InterviewDetailsPage() {
                           ) : (
                             <>
                               {next && (
-                                <button type="button" className={d.outcome === 'Selected' || d.outcome === 'Further round' ? 'btn' : 'btn o'} onClick={() => setStageChange(next)}>
+                                <button type="button" className={d.outcome && !isRejectedOutcome(d.outcome) && d.outcome !== 'On hold' ? 'btn' : 'btn o'} onClick={() => setStageChange(next)}>
                                   <Icon name={next[0] === 7 ? 'badge-check' : 'arrow-right'} size={15} />
                                   Move to {next[1]}
                                 </button>
@@ -637,7 +694,7 @@ export default function InterviewDetailsPage() {
                     ['Qualification', d.candidate.qualification],
                     ['Current CTC', d.candidate.ctcLpa !== null ? `${d.candidate.ctcLpa} LPA` : null],
                     ['Expected CTC', d.candidate.expectedCtcLpa !== null ? `${d.candidate.expectedCtcLpa} LPA` : null],
-                    ['Notice period', d.candidate.noticePeriod],
+                    ['Notice period', noticeLabel(d.candidate.noticePeriod, d.candidate.lastWorkingDay)],
                     ['Mobile', `+91 ${d.candidate.mobile}`],
                     ['Email', d.candidate.email],
                   ] as [string, string | null][]

@@ -103,6 +103,8 @@ export default function JobDescriptionsPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  /** What was read from the chosen JD file (HR, 23 Dec): filled into empty fields; offered for fields already typed. */
+  const [extracted, setExtracted] = useState<{ busy: boolean; text: string; offer?: { keySkills?: string; responsibilities?: string } } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const formCard = useRef<HTMLFormElement>(null);
 
@@ -134,6 +136,7 @@ export default function JobDescriptionsPage() {
     setReqErrors({});
     setNotice(null);
     setFile(null);
+    setExtracted(null);
     setDirty(false);
     if (fileInput.current) fileInput.current.value = '';
   };
@@ -208,6 +211,48 @@ export default function JobDescriptionsPage() {
     setErrors((er) => ({ ...er, file: undefined }));
     setFile(chosen);
     setDirty(true);
+    void readJdFile(chosen);
+  };
+
+  /** Reads Key skills and Roles & responsibilities from a PDF / DOCX JD file and fills the empty fields; nothing is saved. */
+  const readJdFile = async (chosen: File) => {
+    if (!/\.(pdf|docx)$/i.test(chosen.name)) {
+      setExtracted({ busy: false, text: 'Key skills and responsibilities are read from PDF or DOCX files; type them in for a .doc file.' });
+      return;
+    }
+    setExtracted({ busy: true, text: 'Reading the JD file…' });
+    try {
+      const x = await jobDescriptionsService.extract(chosen);
+      if (!x.hasText) {
+        setExtracted({ busy: false, text: 'No text could be read from this file (it may be a scan). Type the key skills and responsibilities in.' });
+        return;
+      }
+      const filled: string[] = [];
+      const offer: { keySkills?: string; responsibilities?: string } = {};
+      const next = { ...form };
+      if (x.keySkills) {
+        if (!form.keySkills.trim()) { next.keySkills = x.keySkills; filled.push('key skills'); }
+        else if (form.keySkills.trim() !== x.keySkills) offer.keySkills = x.keySkills;
+      }
+      if (x.responsibilities) {
+        if (!form.responsibilities.trim()) { next.responsibilities = x.responsibilities; filled.push('responsibilities'); }
+        else if (form.responsibilities.trim() !== x.responsibilities) offer.responsibilities = x.responsibilities;
+      }
+      setForm(next);
+      setErrors((er) => ({ ...er, keySkills: undefined, responsibilities: undefined }));
+      const found = x.foundFields.length;
+      setExtracted({
+        busy: false,
+        text: !found
+          ? 'No "Key skills" or "Responsibilities" heading was found in the file. Type them in.'
+          : filled.length
+            ? `Filled ${filled.join(' and ')} from the file. Check and edit them before saving.`
+            : 'The file has key skills / responsibilities too.',
+        offer: offer.keySkills || offer.responsibilities ? offer : undefined,
+      });
+    } catch (err) {
+      setExtracted({ busy: false, text: `Could not read the file: ${errorMessage(err)}` });
+    }
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -663,6 +708,28 @@ export default function JobDescriptionsPage() {
                     accept={JD_FILE_EXTENSIONS.join(',')}
                     onChange={onFileChange}
                   />
+                  {extracted && (
+                    <span className="mu mini" role="status" style={{ display: 'block', marginTop: 4 }}>
+                      {extracted.text}
+                      {extracted.offer && (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="linkbtn"
+                            onClick={() => {
+                              const o = extracted.offer!;
+                              setForm((f) => ({ ...f, keySkills: o.keySkills ?? f.keySkills, responsibilities: o.responsibilities ?? f.responsibilities }));
+                              setDirty(true);
+                              setExtracted({ busy: false, text: 'Replaced with the text from the file. Check and edit it before saving.' });
+                            }}
+                          >
+                            Use the file's {extracted.offer.keySkills && extracted.offer.responsibilities ? 'key skills and responsibilities' : extracted.offer.keySkills ? 'key skills' : 'responsibilities'}
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </Field>
               </div>
 

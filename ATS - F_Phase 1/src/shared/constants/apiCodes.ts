@@ -17,6 +17,7 @@ export const apis = {
   jobDescriptions: '/job-descriptions',
   jobDescription: (requisitionId: number) => `/requisitions/${requisitionId}/job-description`,
   jobDescriptionFile: (requisitionId: number) => `/requisitions/${requisitionId}/job-description/file`,
+  jobDescriptionExtract: '/job-descriptions/extract',
 
   // Profiles (Nandakishore)
   profiles: (requisitionId: number) => `/requisitions/${requisitionId}/profiles`,
@@ -38,6 +39,7 @@ export const apis = {
   pipelineStages: '/pipeline-stages',
   pipelineStage: '/pipeline/stage',
   pipelineInterview: (applicationId: number, stageId: number) => `/pipeline/${applicationId}/interviews/${stageId}`,
+  pipelineSubmitToClient: (applicationId: number) => `/pipeline/${applicationId}/submit-to-client`,
 
   // Interviews (Nandakishore)
   interviews: '/interviews',

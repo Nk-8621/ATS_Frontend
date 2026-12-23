@@ -7,7 +7,7 @@ import { ApiError } from '../../../models/api-error';
 import type { InterviewRound, PipelineItem, PipelineStage, SaveInterviewRequest } from '../../../models/common';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
-import { CLIENT_HIRE_ONLY, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, skipMessage } from '../../../helpers/stageRules';
+import { canSubmitToClient, CLIENT_HIRE_ONLY, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, skipMessage } from '../../../helpers/stageRules';
 import { isClientStage } from '../../../constants/stages';
 
 export const mockStages: PipelineStage[] = STAGE_ORDER.map((id) => ({
@@ -104,6 +104,16 @@ export const mockPipeline = {
       else if (stageStep(stageId) < stageStep(from)) c!.interviews = c!.interviews.filter((v) => stageStep(v.stageId) <= stageStep(stageId) || !!v.feedback);
     });
     return chosen.map((c) => copy(c!));
+  },
+
+  async submitToClient(applicationId: number, clientName: string): Promise<PipelineItem> {
+    await mockDelay();
+    const c = visible().find((i) => i.applicationId === applicationId);
+    if (!c) throw new ApiError(404, 'The candidate was not found in your pipeline.');
+    if (!canSubmitToClient(c)) throw new ApiError(400, 'A profile is sent to the client after a completed internal Round 1 or Round 2.');
+    c.submittedToClient = clientName;
+    c.submittedToClientOn = todayIso();
+    return copy(c);
   },
 
   async saveInterview(applicationId: number, stageId: number, body: SaveInterviewRequest): Promise<PipelineItem> {

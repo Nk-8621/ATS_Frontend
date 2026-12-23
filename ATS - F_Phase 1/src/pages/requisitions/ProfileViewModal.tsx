@@ -1,3 +1,4 @@
+import { noticeLabel } from '../../shared/helpers/notice';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Modal } from '../../shared/components/modal/Modal';
 import { formatDate } from '../../shared/helpers/dates';
@@ -36,7 +37,7 @@ export function ProfileViewModal({
     ['Current CTC', p.ctcLpa != null ? `${p.ctcLpa} LPA` : '–'],
     ['Expected CTC', p.expectedCtcLpa != null ? `${p.expectedCtcLpa} LPA` : '–'],
     ['Current company', p.currentCompany ?? '–'],
-    ['Notice period', p.noticePeriod ?? '–'],
+    ['Notice period', noticeLabel(p.noticePeriod, p.lastWorkingDay) ?? '–'],
     ['Location', p.location ?? '–'],
     ['Qualification', p.qualification ?? '–'],
     ['Source', p.sourceName],

@@ -26,6 +26,14 @@ export interface JdFile {
   fileName: string;
 }
 
+/** POST /api/job-descriptions/extract: Key skills and Roles & responsibilities read from a JD file (nothing saved). */
+export interface JdExtract {
+  keySkills: string | null;
+  responsibilities: string | null;
+  foundFields: string[];
+  hasText: boolean;
+}
+
 /** GET /api/requisitions/{requisitionId}/job-description. JD fields are null when no JD exists yet. */
 export interface JobDescription {
   requisitionId: number;
@@ -104,6 +112,7 @@ export interface CandidateProfile {
   currentCompany?: string | null;
   expectedCtcLpa?: number | null;
   noticePeriod?: string | null;
+  lastWorkingDay?: string | null;
   relevantExperienceYrs?: number | null;
   primarySkills?: string | null;
   secondarySkills?: string | null;
@@ -157,6 +166,8 @@ export interface SaveProfileRequest {
   currentCompany: string | null;
   expectedCtcLpa: number | null;
   noticePeriod: string | null;
+  /** Required with "In notice period" ("2027-01-15"); null otherwise. */
+  lastWorkingDay: string | null;
   relevantExperienceYrs: number | null;
   primarySkills: string | null;
   secondarySkills: string | null;
@@ -216,6 +227,8 @@ export interface PipelineItem {
   requisitionClientName?: string | null;
   /** False when the requisition is an in-house hire: Client Submitted and the client rounds are not offered (23 Dec). */
   isClientHire?: boolean;
+  /** The day the profile was sent to the client ("2026-12-24"): Client Submitted, or after internal Round 1 / Round 2. */
+  submittedToClientOn?: string | null;
   interviews: InterviewRound[];
 }
 

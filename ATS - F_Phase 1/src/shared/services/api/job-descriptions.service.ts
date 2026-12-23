@@ -2,6 +2,7 @@ import { environment } from '../../../environments/environment';
 import { apis } from '../../constants/apiCodes';
 import type {
   CreateJobDescriptionRequest,
+  JdExtract,
   JdFile,
   JdListItem,
   JobDescription,
@@ -18,6 +19,8 @@ import { mockJobDescriptions } from './mock/mockJobDescriptions';
   GET  /api/requisitions/{requisitionId}/job-description   -> JobDescription
   PUT  /api/requisitions/{requisitionId}/job-description   <- SaveJobDescriptionRequest -> JobDescription
   POST /api/requisitions/{requisitionId}/job-description/file  (multipart, field "file") -> JdFile
+  GET  /api/requisitions/{requisitionId}/job-description/file  -> the JD file (e.g. to send with an interview invite)
+  POST /api/job-descriptions/extract                       (multipart, field "file": PDF or DOCX) -> JdExtract (nothing saved)
   The server applies the recruiter data scope (a recruiter sees only their own requisitions).
 */
 const live = {
@@ -29,6 +32,8 @@ const live = {
     httpService.put<JobDescription>(apis.jobDescription(requisitionId), body),
   uploadFile: (requisitionId: number, file: File) =>
     httpService.postFile<JdFile>(apis.jobDescriptionFile(requisitionId), file),
+  getFile: (requisitionId: number) => httpService.getFile(apis.jobDescriptionFile(requisitionId)),
+  extract: (file: File) => httpService.postFile<JdExtract>(apis.jobDescriptionExtract, file),
 };
 
 export const jobDescriptionsService = environment.useMocks ? mockJobDescriptions : live;
