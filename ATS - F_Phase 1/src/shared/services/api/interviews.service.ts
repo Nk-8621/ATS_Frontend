@@ -51,6 +51,8 @@ const live = {
   reschedule: (interviewId: number, body: RescheduleRequest) => httpService.post<InterviewDetail>(apis.interviewReschedule(interviewId), body),
   cancel: (interviewId: number, reason: string, noShow: boolean) =>
     httpService.post<InterviewDetail>(apis.interviewCancel(interviewId), { reason, noShow }),
+  /** Record that the interview took place, so feedback can be added. */
+  markHeld: (interviewId: number) => httpService.post<InterviewDetail>(apis.interviewHeld(interviewId), {}),
   saveScorecard: (interviewId: number, interviewerId: number, body: SaveScorecardRequest) =>
     httpService.put<InterviewDetail>(apis.interviewScorecard(interviewId, interviewerId), body),
 };
@@ -75,6 +77,7 @@ const mock: typeof live = {
   update: unavailable,
   reschedule: unavailable,
   cancel: unavailable,
+  markHeld: unavailable,
   saveScorecard: unavailable,
 };
 

@@ -7,6 +7,7 @@ import { overallStatus, trackerCounts } from '../../shared/helpers/statusTracker
 import type { PipelineStage, Requisition, StatusTrackerRow, UpdateTrackerRequest } from '../../shared/models/common';
 import { pipelineService } from '../../shared/services/api/pipeline.service';
 import { statusTrackerService } from '../../shared/services/api/statusTracker.service';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Requisitions → Profiles → Status tracker (shown under the Profiles card, as in the management prototype):
@@ -14,7 +15,6 @@ import { statusTrackerService } from '../../shared/services/api/statusTracker.se
   Each dropdown saves straight away. Candidates who joined can be pushed to KEKA for onboarding.
 */
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const JOINED = 'Joined';
 const SHORTLISTED = 'Shortlisted';
 
@@ -34,7 +34,7 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
       setRows(list);
       setStages(stageList);
     } catch (e) {
-      setLoadError(messageOf(e));
+      setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -56,7 +56,7 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
       const updated = await call();
       setRows((list) => list.map((x) => (x.applicationId === updated.applicationId ? updated : x)));
     } catch (e) {
-      setError(`${r.candidateName}: ${messageOf(e)}`);
+      setError(`${r.candidateName}: ${errorMessage(e)}`);
     } finally {
       setBusyId(null);
     }

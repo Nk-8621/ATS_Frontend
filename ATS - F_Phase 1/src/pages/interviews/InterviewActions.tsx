@@ -3,9 +3,9 @@ import type { MenuAction } from '../../shared/components/action-menu/ActionMenu'
 import { useToast } from '../../shared/components/toast/Toast';
 import type { InterviewDetail, InterviewListItem } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
-import { CancelInterviewDialog, RescheduleForm, ScorecardForm } from './InterviewForms';
+import { CancelInterviewDialog, InterviewStatusDialog, RescheduleForm, ScorecardForm } from './InterviewForms';
 import ScheduleWizard, { type WizardPreset } from './ScheduleWizard';
-import { detailsText, endOf, errorText, ivState, parseLocal, whenLabel } from './interviewUi';
+import { canMarkHeld, detailsText, endOf, errorText, ivState, needsStatus, parseLocal, whenLabel } from './interviewUi';
 
 /* One place that opens the interview forms (schedule, edit, reschedule, cancel / no-show, scorecard). */
 
@@ -14,7 +14,9 @@ export type IvAction =
   | { kind: 'edit'; interviewId: number }
   | { kind: 'reschedule'; v: InterviewListItem }
   | { kind: 'cancel'; v: InterviewListItem; noShow: boolean }
-  | { kind: 'feedback'; interviewId: number; interviewerId?: number };
+  | { kind: 'feedback'; interviewId: number; interviewerId?: number }
+  /** Record what happened after the interview time: held, rescheduled, cancelled or no-show. */
+  | { kind: 'status'; v: InterviewListItem };
 
 export function InterviewActionHost({
   action,
@@ -28,6 +30,9 @@ export function InterviewActionHost({
 }) {
   const toast = useToast();
   const [detail, setDetail] = useState<InterviewDetail | null>(null);
+  /** Set after "Interview held", "Rescheduled", "Cancelled" or "No-show" is chosen in the status dialog. */
+  const [next, setNext] = useState<IvAction | null>(null);
+  useEffect(() => setNext(null), [action]);
   const needsDetail = action?.kind === 'edit' || action?.kind === 'feedback';
   const id = action?.kind === 'edit' || action?.kind === 'feedback' ? action.interviewId : null;
 
@@ -44,6 +49,19 @@ export function InterviewActionHost({
   }, [needsDetail, id]);
 
   if (!action) return null;
+  if (next) return <InterviewActionHost action={next} onClose={onClose} onDone={onDone} />;
+  const statusDialog = (v: InterviewListItem) => (
+    <InterviewStatusDialog
+      v={v}
+      onClose={onClose}
+      onHeld={(d) => {
+        toast(`${d.roundName} recorded as held · add the panel feedback`);
+        onDone(d);
+        setNext({ kind: 'feedback', interviewId: d.interviewId });
+      }}
+      onChoose={(c) => setNext(c === 'reschedule' ? { kind: 'reschedule', v } : { kind: 'cancel', v, noShow: c === 'noshow' })}
+    />
+  );
   const done = (d: InterviewDetail, text: string) => {
     toast(text);
     onDone(d);
@@ -72,7 +90,11 @@ export function InterviewActionHost({
           onSaved={(d) => done(d, `${d.roundName} ${action.noShow ? 'marked as no-show' : 'cancelled'} for ${d.candidateName}`)}
         />
       );
+    case 'status':
+      return statusDialog(action.v);
     case 'feedback':
+      // Feedback only after the interview is recorded as held: a scheduled interview asks for its status first.
+      if (detail && detail.status === 'Scheduled') return statusDialog(detail);
       return detail ? (
         <ScorecardForm
           detail={detail}
@@ -102,10 +124,12 @@ export function interviewMenu(v: InterviewListItem, open: (a: IvAction) => void,
   }
   const ended = endOf(v) <= new Date();
   const noScorecard = v.panel.every((p) => !p.submitted);
+  if (v.status === 'Scheduled' && (needsStatus(v) || canMarkHeld(v)))
+    items.push({ label: 'Update interview status', icon: 'list-checks', onSelect: () => open({ kind: 'status', v }) });
   items.push(
-    ended
+    v.status === 'Held' || v.status === 'Completed'
       ? { label: 'Give feedback', icon: 'message-plus', onSelect: () => open({ kind: 'feedback', interviewId: v.interviewId }) }
-      : { label: 'Give feedback', icon: 'message-plus', disabledReason: 'Opens after the interview' },
+      : { label: 'Give feedback', icon: 'message-plus', disabledReason: ended ? 'Record the interview status first' : 'Opens after the interview' },
   );
   if (s !== 'done') {
     items.push({ label: 'Edit interview', icon: 'pencil', onSelect: () => open({ kind: 'edit', interviewId: v.interviewId }) });

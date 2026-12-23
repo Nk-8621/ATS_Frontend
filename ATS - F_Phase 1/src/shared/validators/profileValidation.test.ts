@@ -100,3 +100,50 @@ describe('validateProfile · extra fields', () => {
     expect(validateProfile({ ...valid, yearOfPassing: '2019' }).yearOfPassing).toBeUndefined();
   });
 });
+
+describe('name rule (letters only)', () => {
+  it.each(['Ravi Kumar', 'Anne-Marie', 'R. Kumar', 'Ána Lúcia', 'रवि कुमार'])('accepts %s', (fullName) => {
+    expect(validateProfile({ ...valid, fullName }).fullName).toBeUndefined();
+  });
+  it.each(['Ravi@Kumar', 'Ravi123', '#Ravi', 'Ravi_Kumar', '<script>', '-Ravi', '..', 'R', 'Ravi!', 'Ravi/Kumar', "D'Souza"])('rejects %s', (fullName) => {
+    expect(validateProfile({ ...valid, fullName }).fullName).toBeDefined();
+  });
+});
+
+describe('fresher current CTC', () => {
+  it('allows empty or 0 when experience is 0, and saves 0 as no CTC', () => {
+    expect(validateProfile({ ...valid, experienceYrs: '0', ctcLpa: '' }).ctcLpa).toBeUndefined();
+    expect(validateProfile({ ...valid, experienceYrs: '0', ctcLpa: '0' }).ctcLpa).toBeUndefined();
+    expect(toProfileRequest({ ...valid, experienceYrs: '0', ctcLpa: '0' }).ctcLpa).toBeNull();
+  });
+  it('still needs a CTC above 0 when experience is more than 0', () => {
+    expect(validateProfile({ ...valid, experienceYrs: '2', ctcLpa: '0' }).ctcLpa).toBeDefined();
+    expect(validateProfile({ ...valid, experienceYrs: '2', ctcLpa: '' }).ctcLpa).toBeDefined();
+  });
+  it('rejects a negative or non-numeric CTC', () => {
+    expect(validateProfile({ ...valid, experienceYrs: '0', ctcLpa: '-1' }).ctcLpa).toBeDefined();
+    expect(validateProfile({ ...valid, ctcLpa: 'abc' }).ctcLpa).toBeDefined();
+  });
+});
+
+describe('email and number formats', () => {
+  it.each(['ravi@x..com', '.ravi@x.com', 'ravi.@x.com', 'ravi@x', 'ra vi@x.com', 'ravi@@x.com', 'ravi@x.c'])('rejects email %s', (email) => {
+    expect(validateProfile({ ...valid, email }).email).toBeDefined();
+  });
+  it.each(['ravi.kumar@x.co.in', "o'neil@mail.com", 'ravi+jobs@gmail.com'])('accepts email %s', (email) => {
+    expect(validateProfile({ ...valid, email }).email).toBeUndefined();
+  });
+  it.each(['1e1', '0x10', '5 yrs', '5.'])('rejects experience %s', (experienceYrs) => {
+    expect(validateProfile({ ...valid, experienceYrs }).experienceYrs).toBeDefined();
+  });
+});
+
+describe('profile text rules', () => {
+  it('refuses symbol-only text and bad locations', () => {
+    const errors = validateProfile({ ...valid, location: '@@@', qualification: '###', currentCompany: '<script>', preferredLocation: 'Pune/Remote', noticePeriod: '---', primarySkills: '123' });
+    for (const f of ['location', 'qualification', 'currentCompany', 'preferredLocation', 'noticePeriod', 'primarySkills'] as const) expect(errors[f]).toBeDefined();
+  });
+  it('accepts normal values', () => {
+    expect(validateProfile({ ...valid, location: 'Hyderabad, Telangana', qualification: 'B.Tech', currentCompany: 'Acme Pvt. Ltd.', noticePeriod: '30', primarySkills: 'C#, .NET' })).toEqual({});
+  });
+});

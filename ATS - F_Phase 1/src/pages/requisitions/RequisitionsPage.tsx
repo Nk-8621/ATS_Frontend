@@ -14,6 +14,7 @@ import { PlannedButton } from '../../shared/components/planned/Planned';
 import { Icon } from '../../shared/components/icon/Icon';
 import { daysBetween, todayIso } from '../../shared/helpers/dates';
 import { EditRequisitionPanel, TimelinePanel } from './RequisitionExtras';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Requisitions (Concept 02): status tabs with counts, command bar, keyword filter and a sortable list with
@@ -21,8 +22,6 @@ import { EditRequisitionPanel, TimelinePanel } from './RequisitionExtras';
   (/requisitions/:id) with its profiles, status tracker, job description and timeline.
   New requisitions are created with their JD (Job descriptions → New requisition).
 */
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 type Pivot = 'all' | RequisitionStatus;
 type SortKey = 'title' | 'location' | 'recruiterName' | 'filled' | 'profiles' | 'inInterview' | 'offers' | 'days' | 'status';
@@ -67,7 +66,7 @@ export default function RequisitionsPage() {
     try {
       setRows(await requisitionsService.list(recruiter ? Number(recruiter) : undefined));
     } catch (e) {
-      setLoadError(messageOf(e));
+      setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -89,7 +88,7 @@ export default function RequisitionsPage() {
       replaceRow(await requisitionsService.updateStatus(row.requisitionId, status));
       setNotice({ kind: 'success', text: `${row.reqCode} is now ${status}.` });
     } catch (err) {
-      setNotice({ kind: 'error', text: `${row.reqCode}: ${messageOf(err)}` });
+      setNotice({ kind: 'error', text: `${row.reqCode}: ${errorMessage(err)}` });
     }
   };
 

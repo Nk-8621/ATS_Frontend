@@ -64,6 +64,10 @@ export default function KpisPage() {
       toast('Targets must be numbers from 0 to 9999.', 'error');
       return;
     }
+    if (targets.some((t) => t.kpiCode === 'CONNECT_RATE' && t.targetValue !== null && t.targetValue > 100)) {
+      toast('Connect rate must be 0 to 100 (%).', 'error');
+      return;
+    }
     setBusy(true);
     try {
       await insightsService.saveKpiTargets(targets);

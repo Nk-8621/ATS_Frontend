@@ -14,6 +14,7 @@ import type { CandidateProfile, GenerateAtsScoresResponse, Requisition } from '.
 import { atsScoresService } from '../../shared/services/api/atsScores.service';
 import { profilesService } from '../../shared/services/api/profiles.service';
 import { ProfileViewModal, type DocKind } from './ProfileViewModal';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Requisitions → Profiles: candidates added to one requisition.
@@ -27,7 +28,6 @@ import { ProfileViewModal, type DocKind } from './ProfileViewModal';
 /** How often the list refreshes while a score is being worked out (the scoring app checks every ~2 minutes). */
 const ATS_REFRESH_MS = environment.useMocks ? 2000 : 20000;
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
 export default function ProfilesPanel({
@@ -75,7 +75,7 @@ export default function ProfilesPanel({
     try {
       setProfiles(await profilesService.list(requisitionId));
     } catch (e) {
-      setLoadError(messageOf(e));
+      setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export default function ProfilesPanel({
       setSelected(new Set());
       setNotice(generateNotice(result));
     } catch (err) {
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setNotice({ kind: 'error', text: errorMessage(err) });
     } finally {
       setGenerating(false);
     }
@@ -187,7 +187,7 @@ export default function ProfilesPanel({
       );
       resetForm(); // closes the pop-up
     } catch (err) {
-      setFormNotice(messageOf(err));
+      setFormNotice(errorMessage(err));
     } finally {
       setSaving(false);
     }

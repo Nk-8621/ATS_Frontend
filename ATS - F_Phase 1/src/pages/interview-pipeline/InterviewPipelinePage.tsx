@@ -1,4 +1,4 @@
-import { isBackwardStage, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedMessage, panelRejectedRound, stageBlockReason } from '../../shared/helpers/stageRules';
+import { clearsClient, clientNameProblem, correctionKind, type CorrectionKind, interviewStageBlock, roundsCancelledBy, isBackwardStage, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, panelRejectedMessage, panelRejectedRound, readyNextStage, skipMessage, stageBlockReason, suggestedNextStage } from '../../shared/helpers/stageRules';
 import { ROUND_SHORT, roundLevel, roundsAtLevel, STAGE_NAME, isClientStage } from '../../shared/constants/stages';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -15,15 +15,16 @@ import { requisitionsService } from '../../shared/services/api/requisitions.serv
 import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, type IvAction } from '../interviews/InterviewActions';
+import { errorMessage } from '../../shared/helpers/errors';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/ConfirmDialog';
 
 /*
   Interview pipeline (Concept 02): shortlisted candidates by stage.
   List: stage tiles (click to show one stage), tick several to move them together, change one with its drop-down,
   interview rounds with ✓ when feedback is in, and the next step. Board: one column per stage with a "next stage" button.
-  Recruiters move forward only (or to Rejected); the HR Manager can also move back. Rounds are scheduled from Interviews.
+  Candidates move one stage at a time (or to Rejected); the HR Manager can also move back. Rounds are scheduled from Interviews.
 */
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const TONE: Record<number, string> = { 1: 'gray', 2: 'amber', 3: 'amber', 11: 'amber', 4: 'blue', 12: 'blue', 5: 'blue', 13: 'blue', 6: 'vio', 7: 'teal', 8: 'teal', 9: 'ok', 10: 'err' };
 const REJECTED = 10;
 /** Interview steps shown as chips on board cards: Round 1 / Client Round 1, Round 2 / Client Round 2, HR Round. */
@@ -53,22 +54,62 @@ const nextRound = (i: PipelineItem): number | null => {
   return client ? rounds[1] : rounds[0];
 };
 
-type Step = { icon: IconName; text: string; tone: 'act' | 'warn' | 'info' | 'ok' | 'mu'; schedule?: boolean };
+/** What clicking the Next step does: book a round, move the stage, open an interview, or go to Offers & onboarding. */
+type StepAction =
+  | { kind: 'schedule' }
+  | { kind: 'move'; stageId: number }
+  | { kind: 'interview'; interviewId: number }
+  /** Record the interview status (held, rescheduled, cancelled, no-show), then the feedback. */
+  | { kind: 'record'; interviewId: number }
+  /** Shortlisted: ask whether the candidate goes to Interview Schedule or Client Submitted. */
+  | { kind: 'track' }
+  | { kind: 'offers' };
+type Step = { icon: IconName; text: string; tone: 'act' | 'warn' | 'info' | 'ok' | 'mu'; action?: StepAction };
+
+const SELECTED = 7;
+const OFFERED = 8;
+const JOINED = 9;
+const moveTo = (stageId: number | undefined, icon: IconName = 'arrow-right'): Step | null =>
+  stageId ? { icon, text: `Move to ${STAGE_NAME[stageId]}`, tone: 'act', action: { kind: 'move', stageId } } : null;
+const openInterview = (v: InterviewRound): StepAction | undefined => (v.interviewId ? { kind: 'interview', interviewId: v.interviewId } : undefined);
+
+/** The one thing to do next for a candidate in the pipeline; every step with an action is clickable. */
 export function pipelineNextStep(i: PipelineItem): Step {
   if (i.stageId === REJECTED) return { icon: 'circle-x', text: 'No action · rejected', tone: 'mu' };
-  if (i.stageId === 9) return { icon: 'send', text: 'Enter in KEKA', tone: 'act' };
-  if (i.stageId === 8) return { icon: 'user-check', text: 'Confirm joining', tone: 'act' };
-  if (i.stageId === 7) return { icon: 'file-signature', text: 'Release offer', tone: 'act' };
+  if (i.stageId === JOINED) return { icon: 'send', text: 'Enter in KEKA', tone: 'act', action: { kind: 'offers' } };
+  if (i.stageId === OFFERED) return { icon: 'user-check', text: 'Confirm joining', tone: 'act', action: { kind: 'move', stageId: JOINED } };
+  if (i.stageId === SELECTED) return { icon: 'file-signature', text: 'Release offer', tone: 'act', action: { kind: 'move', stageId: OFFERED } };
   const rejectedIn = panelRejectedRound(i.interviews);
-  if (rejectedIn) return { icon: 'circle-x', text: `Rejected in ${rejectedIn} · move to Rejected`, tone: 'warn' };
-  const due = i.interviews.find((v) => !v.feedback && isPast(v.scheduledAt));
-  if (due) return { icon: 'message', text: `Add ${due.roundName} feedback`, tone: 'warn' };
+  if (rejectedIn) return { icon: 'circle-x', text: `Rejected in ${rejectedIn} · move to Rejected`, tone: 'warn', action: { kind: 'move', stageId: REJECTED } };
+  const due = i.interviews.find((v) => !v.feedback && (v.status === 'Held' || isPast(v.scheduledAt)));
+  if (due) {
+    const record: StepAction | undefined = due.interviewId ? { kind: 'record', interviewId: due.interviewId } : undefined;
+    return due.status === 'Held'
+      ? { icon: 'message', text: `Add ${due.roundName} feedback`, tone: 'warn', action: record }
+      : { icon: 'list-checks', text: `Update ${due.roundName} status`, tone: 'warn', action: record };
+  }
   const up = i.interviews.find((v) => !isPast(v.scheduledAt));
-  if (up) return { icon: 'calendar-clock', text: `${up.roundName} · ${when(up.scheduledAt)}`, tone: 'info' };
-  if (i.stageId === 1) return { icon: 'arrow-right', text: 'Move to Schedule Interview', tone: 'act' };
+  if (up) return { icon: 'calendar-clock', text: `${up.roundName} · ${when(up.scheduledAt)}`, tone: 'info', action: openInterview(up) };
+  // Shortlisted: ask Interview Schedule or Client Submitted; no date is needed here. In-house hires go to Interview Schedule.
+  if (i.stageId === 1)
+    return i.isClientHire === false ? moveTo(3)! : { icon: 'arrow-right', text: 'Move to Interview Schedule / Client Submitted', tone: 'act', action: { kind: 'track' } };
+  // A booked round whose stage has not been moved yet (older records): move to that round's stage.
+  const ready = readyNextStage(i.stageId, i.interviews);
+  if (ready) return moveTo(ready)!;
   const nr = nextRound(i);
-  if (nr) return { icon: 'calendar-plus', text: `Schedule ${STAGE_NAME[nr]}`, tone: 'act', schedule: true };
-  return { icon: 'list-checks', text: 'Decide: select or reject', tone: 'act' };
+  if (nr) return { icon: 'calendar-plus', text: `Schedule ${STAGE_NAME[nr]}`, tone: 'act', action: { kind: 'schedule' } };
+  return moveTo(suggestedNextStage(i.stageId), 'badge-check') ?? { icon: 'list-checks', text: 'Decide: select or reject', tone: 'act' };
+}
+
+/** Selected, Offered and Joined: the interviews are history, so the list shows one short line (full list on the candidate page). */
+function RoundsSummary({ rounds }: { rounds: InterviewRound[] }) {
+  const done = rounds.filter((v) => v.feedback).length;
+  if (!done) return <span className="mu2">–</span>;
+  return (
+    <span className="mu" title={rounds.map((v) => v.roundName).join(', ')}>
+      {done} round{done > 1 ? 's' : ''} completed <Icon name="circle-check" size={14} />
+    </span>
+  );
 }
 
 function Rounds({ rounds }: { rounds: InterviewRound[] }) {
@@ -83,9 +124,13 @@ function Rounds({ rounds }: { rounds: InterviewRound[] }) {
             <span className="fb-ok" title={v.feedback}>
               <Icon name="circle-check" size={14} />
             </span>
-          ) : isPast(v.scheduledAt) ? (
-            <span className="fb-due" title="Feedback not added yet">
+          ) : v.status === 'Held' ? (
+            <span className="fb-due" title="Interview held; feedback not added yet">
               · feedback due
+            </span>
+          ) : isPast(v.scheduledAt) ? (
+            <span className="fb-due" title="Record whether the interview was held, rescheduled, cancelled or a no-show">
+              · status pending
             </span>
           ) : null}
         </div>
@@ -112,10 +157,24 @@ export default function InterviewPipelinePage() {
   const [q, setQ] = useState('');
   const [stageFilter, setStageFilter] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkStage, setBulkStage] = useState('2'); // Schedule Interview
+  const [bulkStage, setBulkStage] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [action, setAction] = useState<IvAction | null>(null);
+  /** Shortlisted candidate whose track is being chosen (Interview Schedule or Client Submitted). */
+  /** Moving to Interview Schedule or Client Submitted: which candidates, the chosen stage and (for Client Submitted) the client. */
+  const [trackDlg, setTrackDlg] = useState<{ ids: number[]; names: string; choose: boolean; track: number; client: string; error?: string } | null>(null);
+  const openTrack = (ids: number[], track: number, choose: boolean) => {
+    const chosen = items.filter((x) => ids.includes(x.applicationId));
+    const first = chosen[0];
+    setTrackDlg({
+      ids,
+      names: chosen.length === 1 ? first.candidateName : `${chosen.length} candidates`,
+      choose,
+      track,
+      client: first?.submittedToClient ?? first?.requisitionClientName ?? '',
+    });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -129,7 +188,7 @@ export default function InterviewPipelinePage() {
       );
       setSelected(new Set());
     } catch (e) {
-      setLoadError(messageOf(e));
+      setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -151,7 +210,10 @@ export default function InterviewPipelinePage() {
 
   const stageName = (id: number) => stages.find((s) => s.stageId === id)?.name ?? 'the new stage';
 
-  const changeStage = async (applicationIds: number[], stageId: number) => {
+  /** The HR Manager's correction waiting for confirmation (moving back, reopening, switching track) and what it undoes. */
+  const [corrDlg, setCorrDlg] = useState<{ ids: number[]; stageId: number; clientName?: string; kind: CorrectionKind; lines: { name: string; from: string; effects: string[] }[] } | null>(null);
+
+  const changeStage = async (applicationIds: number[], stageId: number, clientName?: string, confirmed = false) => {
     // Rejected by an interview panel: only Rejected is allowed, for everyone; the API checks this too.
     if (stageId !== REJECTED) {
       const panelRejected = items.filter((i) => applicationIds.includes(i.applicationId) && panelRejectedRound(i.interviews));
@@ -162,6 +224,24 @@ export default function InterviewPipelinePage() {
         });
         return;
       }
+    }
+    // One stage at a time, for everyone (Rejected is always allowed); the API checks this too.
+    const skipped = items.filter((i) => applicationIds.includes(i.applicationId) && isForwardSkip(stages, i.stageId, stageId));
+    if (skipped.length) {
+      setNotice({
+        kind: 'error',
+        text: `${skipMessage(skipped[0].stageId)} Not moved to ${stageName(stageId)}: ${skipped.map((i) => `${i.candidateName} (${i.stageName})`).join(', ')}.`,
+      });
+      return;
+    }
+    // Interview stages follow real interviews (booking, completed rounds); the API checks this too.
+    const notReady = items.filter((i) => applicationIds.includes(i.applicationId) && interviewStageBlock(stages, i.stageId, stageId, i.interviews));
+    if (notReady.length) {
+      setNotice({
+        kind: 'error',
+        text: `${interviewStageBlock(stages, notReady[0].stageId, stageId, notReady[0].interviews)} Not moved: ${notReady.map((i) => i.candidateName).join(', ')}.`,
+      });
+      return;
     }
     // Forward only for recruiters, and no switching between paired stages; the API checks this too.
     if (!isHr) {
@@ -179,18 +259,41 @@ export default function InterviewPipelinePage() {
         return;
       }
     }
+    // The HR Manager's corrections: warn first, saying what will be undone (agreed 23 Dec).
+    if (isHr && !confirmed) {
+      const corrections = items.filter((i) => applicationIds.includes(i.applicationId) && correctionKind(stages, i.stageId, stageId));
+      if (corrections.length) {
+        setCorrDlg({
+          ids: applicationIds,
+          stageId,
+          clientName,
+          kind: correctionKind(stages, corrections[0].stageId, stageId)!,
+          lines: corrections.map((i) => ({
+            name: i.candidateName,
+            from: i.stageName,
+            effects: [
+              ...roundsCancelledBy(stages, i.stageId, stageId, i.interviews).map((v) => `${v.roundName} on ${when(v.scheduledAt)} will be cancelled`),
+              ...(i.submittedToClient && clearsClient(i.stageId, stageId) ? [`Client "${i.submittedToClient}" will be cleared`] : []),
+            ],
+          })),
+        });
+        return;
+      }
+    }
     setBusy(true);
     setNotice(null);
+    // Rejecting cancels the candidate's open interviews (agreed 23 Dec; the API does it): say so.
+    const hadOpen =
+      stageId === REJECTED &&
+      items.some((i) => applicationIds.includes(i.applicationId) && i.interviews.some((v) => v.status === 'Scheduled' || v.status === 'Held'));
     try {
-      const updated = await pipelineService.updateStage(applicationIds, stageId);
+      const updated = await pipelineService.updateStage(applicationIds, stageId, clientName);
       replaceItems(updated);
-      setNotice({
-        kind: 'success',
-        text: updated.length === 1 ? `${updated[0].candidateName} moved to ${stageName(stageId)}.` : `${updated.length} candidates moved to ${stageName(stageId)}.`,
-      });
+      const moved = updated.length === 1 ? `${updated[0].candidateName} moved to ${stageName(stageId)}.` : `${updated.length} candidates moved to ${stageName(stageId)}.`;
+      setNotice({ kind: 'success', text: hadOpen ? `${moved} Open interviews were cancelled.` : moved });
       setSelected(new Set());
     } catch (err) {
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setNotice({ kind: 'error', text: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -201,6 +304,8 @@ export default function InterviewPipelinePage() {
     return n ? items.filter((i) => i.candidateName.toLowerCase().includes(n)) : items;
   }, [items, q]);
   const list = stageFilter === null ? base : base.filter((i) => i.stageId === stageFilter);
+  /** Shortlisted and Interview Schedule / Client Submitted have no interviews to show yet: those views show only the next step. */
+  const showInterviews = stageFilter === null || ![1, 3, 11].includes(stageFilter);
   const allSelected = list.length > 0 && list.every((i) => selected.has(i.applicationId));
   const toggle = (id: number) =>
     setSelected((s) => {
@@ -215,7 +320,7 @@ export default function InterviewPipelinePage() {
   const blockFor = (i: PipelineItem, toStageId: number): string | null => {
     const rejectedIn = panelRejectedRound(i.interviews);
     if (rejectedIn && toStageId !== REJECTED && toStageId !== i.stageId) return panelRejectedMessage(rejectedIn);
-    return stageBlockReason(stages, isHr, i.stageId, toStageId);
+    return stageBlockReason(stages, isHr, i.stageId, toStageId, i.interviews, i.isClientHire !== false);
   };
   /** Stage tiles: one arrow per pipeline step; paired stages (e.g. Round 1 / Client Round 1) share an arrow. */
   const stepGroups = forward.reduce<PipelineStage[][]>((groups, st) => {
@@ -224,18 +329,11 @@ export default function InterviewPipelinePage() {
     else groups.push([st]);
     return groups;
   }, []);
-  /** Board "next stage" button: the next step's stage, keeping the candidate on the client path when there is a pair. */
-  const nextStageFor = (i: PipelineItem) => {
-    if (panelRejectedRound(i.interviews)) return stages.find((x) => x.stageId === REJECTED);
-    const cur = stages.find((x) => x.stageId === i.stageId);
-    const step = cur?.sortOrder ?? 0;
-    const later = forward.filter((x) => (x.sortOrder ?? 0) > step);
-    if (!later.length) return undefined;
-    const nextStep = later[0].sortOrder;
-    const options = later.filter((x) => x.sortOrder === nextStep);
-    const client = isClientStage(i.stageId);
-    return options.find((x) => isClientStage(x.stageId) === client) ?? options[0];
-  };
+  /** Stages this candidate can be moved to now: the current one, the next stage, Rejected (and, for the HR Manager, earlier stages). */
+  const allowedStages = (i: PipelineItem) => stages.filter((s) => s.stageId === i.stageId || blockFor(i, s.stageId) === null);
+  /** Bulk move: only stages every selected candidate can be moved to. */
+  const bulkOptions = stages.filter((s) => items.filter((i) => selected.has(i.applicationId)).every((i) => s.stageId !== i.stageId && blockFor(i, s.stageId) === null));
+  const bulkTarget = bulkOptions.some((s) => String(s.stageId) === bulkStage) ? bulkStage : String(bulkOptions[0]?.stageId ?? '');
 
   if (userLoading) return <Loading />;
   if (!user) return <Banner kind="error">{userError ?? 'Please sign in.'}</Banner>;
@@ -248,8 +346,18 @@ export default function InterviewPipelinePage() {
         {s.text}
       </>
     );
-    return s.schedule ? (
-      <button type="button" className={`ns ns-${s.tone} linkbtn`} onClick={() => setAction({ kind: 'schedule', preset: { applicationId: i.applicationId } })}>
+    const run = (a: StepAction) => {
+      if (a.kind === 'schedule') setAction({ kind: 'schedule', preset: { applicationId: i.applicationId } });
+      else if (a.kind === 'move') void changeStage([i.applicationId], a.stageId);
+      else if (a.kind === 'interview') navigate(`/interviews/${a.interviewId}`);
+      else if (a.kind === 'record') setAction({ kind: 'feedback', interviewId: a.interviewId });
+      else if (a.kind === 'track') {
+        openTrack([i.applicationId], 3, true);
+      }
+      else navigate('/offers');
+    };
+    return s.action ? (
+      <button type="button" className={`ns ns-${s.tone} linkbtn`} disabled={busy} onClick={() => run(s.action!)}>
         {body}
       </button>
     ) : (
@@ -258,10 +366,15 @@ export default function InterviewPipelinePage() {
   };
 
   const stageSelect = (i: PipelineItem, cls = 'inline-sel') => (
-    <select className={cls} style={{ width: 180, maxWidth: 'none' }} aria-label={`Stage of ${i.candidateName}`} value={i.stageId} disabled={busy} onChange={(e) => void changeStage([i.applicationId], Number(e.target.value))}>
+    <select className={cls} style={{ width: 180, maxWidth: 'none' }} aria-label={`Stage of ${i.candidateName}`} value={i.stageId} disabled={busy} onChange={(e) => {
+        const to = Number(e.target.value);
+        // Client Submitted asks for the client the profile is sent to.
+        if (to === 11) openTrack([i.applicationId], 11, false);
+        else void changeStage([i.applicationId], to);
+      }}>
       {stages.length === 0 && <option value={i.stageId}>{i.stageName}</option>}
-      {stages.map((s) => (
-        <option key={s.stageId} value={s.stageId} disabled={blockFor(i, s.stageId) !== null} title={blockFor(i, s.stageId) ?? undefined}>
+      {allowedStages(i).map((s) => (
+        <option key={s.stageId} value={s.stageId}>
           {s.name}
         </option>
       ))}
@@ -274,7 +387,7 @@ export default function InterviewPipelinePage() {
         <PageHeader
           title="Interview pipeline"
           crumbs={[{ label: 'Recruiting' }, { label: 'Interview pipeline' }]}
-          subtitle={isHr ? (recruiterFilter ? 'One recruiter' : 'All recruiters') : 'Your candidates · stages move forward only'}
+          subtitle={isHr ? (recruiterFilter ? 'One recruiter' : 'All recruiters') : 'Your candidates · one stage at a time'}
         />
         <div className="cbar">
           <div className="seg" role="tablist" aria-label="View">
@@ -299,14 +412,15 @@ export default function InterviewPipelinePage() {
                 <span className="mu" style={{ margin: '0 6px 0 4px' }}>
                   Move to
                 </span>
-                <select className="fsel" aria-label="Move selected to" value={bulkStage} onChange={(e) => setBulkStage(e.target.value)}>
-                  {stages.map((s) => (
+                <select className="fsel" aria-label="Move selected to" value={bulkTarget} disabled={!bulkOptions.length} title={bulkOptions.length ? undefined : 'The selected candidates have no next stage in common. Select candidates at the same stage.'} onChange={(e) => setBulkStage(e.target.value)}>
+                  {!bulkOptions.length && <option value="">No common next stage</option>}
+                  {bulkOptions.map((s) => (
                     <option key={s.stageId} value={s.stageId}>
                       {s.name}
                     </option>
                   ))}
                 </select>
-                <button type="button" className="cb pri" style={{ marginLeft: 6 }} disabled={busy} onClick={() => void changeStage([...selected], Number(bulkStage))}>
+                <button type="button" className="cb pri" style={{ marginLeft: 6 }} disabled={busy || !bulkTarget} onClick={() => (Number(bulkTarget) === 11 ? openTrack([...selected], 11, false) : void changeStage([...selected], Number(bulkTarget)))}>
                   <Icon name="arrow-right" size={16} />
                   Apply
                 </button>
@@ -409,27 +523,13 @@ export default function InterviewPipelinePage() {
                         )}
                         <div className="bc-ns">{stepCell(i)}</div>
                         <div className="bc-f">
-                          {(() => {
-                            const next = nextStageFor(i);
-                            return next ? (
-                            <button type="button" className="btn o xs" disabled={busy} onClick={() => void changeStage([i.applicationId], next.stageId)} title={`Move to ${next.name}`}>
-                              {next.name} <Icon name="arrow-right" size={13} />
-                            </button>
-                          ) : (
-                            <span className="mu mini">Final stage</span>
-                          );
-                          })()}
+                          {stepCell(i)}
                           <span className="sp" />
                           <ActionMenu
                             label={`Move ${i.candidateName}`}
-                            actions={stages
+                            actions={allowedStages(i)
                               .filter((x) => x.stageId !== i.stageId)
-                              .map((x) => {
-                                const blocked = blockFor(i, x.stageId);
-                                return blocked
-                                  ? { label: x.name, disabledReason: blocked }
-                                  : { label: x.name, danger: x.stageId === REJECTED, onSelect: () => void changeStage([i.applicationId], x.stageId) };
-                              })}
+                              .map((x) => ({ label: x.name, danger: x.stageId === REJECTED, onSelect: () => void changeStage([i.applicationId], x.stageId) }))}
                           />
                         </div>
                       </div>
@@ -531,9 +631,9 @@ export default function InterviewPipelinePage() {
                     <th>Candidate</th>
                     <th>Requisition</th>
                     <th>Stage</th>
-                    <th>Interviews</th>
+                    {showInterviews && <th>Interviews</th>}
                     <th style={{ minWidth: 150 }}>Next step</th>
-                    <th aria-label="Interviews" />
+                    {showInterviews && <th aria-label="Interviews" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -560,21 +660,38 @@ export default function InterviewPipelinePage() {
                           {isHr ? ` · ${i.recruiterName}` : ''}
                         </div>
                       </td>
-                      <td>{stageSelect(i)}</td>
                       <td>
-                        <Rounds rounds={i.interviews} />
+                        {stageSelect(i)}
+                        {isClientStage(i.stageId) && i.submittedToClient && <div className="mu mini" style={{ marginTop: 3 }}>Client: {i.submittedToClient}</div>}
                       </td>
+                      {showInterviews && (
+                        <td>
+                          {i.stageId === 1 ? (
+                            <span className="mu2">–</span>
+                          ) : [SELECTED, OFFERED, JOINED].includes(i.stageId) ? (
+                            <RoundsSummary rounds={i.interviews} />
+                          ) : (
+                            i.interviews.length === 0 && (i.stageId === 3 || i.stageId === 11) ? (
+                              <span className="fb-due">{i.stageId === 11 ? 'Client Round 1' : 'Round 1'} not booked yet</span>
+                            ) : (
+                              <Rounds rounds={i.interviews} />
+                            )
+                          )}
+                        </td>
+                      )}
                       <td>{stepCell(i)}</td>
-                      <td>
-                        <button type="button" className="ib" title="Interview rounds" aria-label={`Interview rounds of ${i.candidateName}`} onClick={() => navigate(`/candidates/${i.applicationId}?tab=ivw`)}>
-                          <Icon name="calendar" size={17} />
-                        </button>
-                      </td>
+                      {showInterviews && (
+                        <td>
+                          <button type="button" className="ib" title="Interview rounds" aria-label={`Interview rounds of ${i.candidateName}`} onClick={() => navigate(`/candidates/${i.applicationId}?tab=ivw`)}>
+                            <Icon name="calendar" size={17} />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                   {!list.length && (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={showInterviews ? 7 : 5}>
                         <div className="empty">
                           <b>{items.length ? 'No candidates at this stage' : 'No shortlisted candidates'}</b>
                           {items.length ? 'Pick another stage tile.' : 'Candidates appear here once they are shortlisted on Screening & calling.'}
@@ -585,7 +702,7 @@ export default function InterviewPipelinePage() {
                 </tbody>
               </table>
               <div className="h-note">
-                {isHr ? 'As HR Manager you can also move a candidate back to an earlier stage.' : 'Stages move forward only. Ask the HR Manager if a candidate needs to go back a stage.'} ✓ = feedback added for
+                {isHr ? 'Candidates move one stage at a time. As HR Manager you can also move a candidate back to an earlier stage.' : 'Candidates move one stage at a time, or to Rejected. Ask the HR Manager if a candidate needs to go back a stage.'} ✓ = feedback added for
                 that round.
               </div>
             </section>
@@ -593,6 +710,100 @@ export default function InterviewPipelinePage() {
         )}
       </div>
       <InterviewActionHost action={action} onClose={() => setAction(null)} onDone={() => void load()} />
+      {corrDlg && (
+        <ConfirmDialog
+          title={
+            corrDlg.lines.length === 1
+              ? `${corrDlg.kind === 'reopen' ? 'Reopen' : corrDlg.kind === 'switch' ? 'Switch' : 'Move'} ${corrDlg.lines[0].name} ${corrDlg.kind === 'reopen' ? 'at' : corrDlg.kind === 'switch' ? 'to' : 'back to'} ${stageName(corrDlg.stageId)}?`
+              : `${corrDlg.kind === 'reopen' ? 'Reopen' : 'Move'} ${corrDlg.lines.length} candidates ${corrDlg.kind === 'reopen' ? 'at' : 'back to'} ${stageName(corrDlg.stageId)}?`
+          }
+          confirmText={corrDlg.kind === 'reopen' ? 'Reopen' : corrDlg.kind === 'switch' ? 'Switch' : 'Move back'}
+          busy={busy}
+          onCancel={() => setCorrDlg(null)}
+          onConfirm={() => {
+            const { ids, stageId, clientName } = corrDlg;
+            setCorrDlg(null);
+            void changeStage(ids, stageId, clientName, true);
+          }}
+        >
+          {corrDlg.lines.map((l) => (
+            <div key={l.name} style={{ marginBottom: 8 }}>
+              <div>
+                <b>{l.name}</b> goes from {l.from} to {stageName(corrDlg.stageId)}.
+              </div>
+              {l.effects.length ? (
+                <ul style={{ margin: '4px 0 0 18px' }}>
+                  {l.effects.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mu">Nothing else changes.</div>
+              )}
+            </div>
+          ))}
+          <div className="mu" style={{ marginTop: 8 }}>
+            Any round after {stageName(corrDlg.stageId)} will have to be booked again. The change is recorded in the activity.
+          </div>
+        </ConfirmDialog>
+      )}
+      {trackDlg && (
+        <ConfirmDialog
+          title={`Move ${trackDlg.names} to`}
+          confirmText={`Move to ${STAGE_NAME[trackDlg.track]}`}
+          busy={busy}
+          onCancel={() => setTrackDlg(null)}
+          onConfirm={() => {
+            const client = trackDlg.client.trim();
+            if (trackDlg.track === 11) {
+              const problem = clientNameProblem(client);
+              if (problem) {
+                setTrackDlg({ ...trackDlg, error: problem });
+                return;
+              }
+            }
+            const { ids, track } = trackDlg;
+            setTrackDlg(null);
+            void changeStage(ids, track, track === 11 ? client : undefined);
+          }}
+        >
+          {trackDlg.choose && (
+            <div role="radiogroup" aria-label="Interview track" style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+              {[
+                { id: 3, hint: 'Internal interview: book Round 1 from there.' },
+                { id: 11, hint: 'Profile sent to the client: book Client Round 1 from there.' },
+              ].map((o) => (
+                <label key={o.id} className="chk" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <input type="radio" name="iv-track" checked={trackDlg.track === o.id} onChange={() => setTrackDlg({ ...trackDlg, track: o.id, error: undefined })} />
+                  <span>
+                    <b>{STAGE_NAME[o.id]}</b>
+                    <span className="mu" style={{ display: 'block' }}>
+                      {o.hint}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          {trackDlg.track === 11 && (
+            <label className="fld" style={{ display: 'block' }}>
+              <span className="lbl">
+                Client name <span className="req">*</span>
+              </span>
+              <input
+                className="inp"
+                maxLength={150}
+                value={trackDlg.client}
+                placeholder="e.g. Infosys"
+                autoFocus
+                onChange={(e) => setTrackDlg({ ...trackDlg, client: e.target.value, error: undefined })}
+              />
+              <span className="mu mini">Prefilled from the requisition; change it if the profile goes to another client.</span>
+              {trackDlg.error && <span className="ferr" style={{ display: 'block' }}>{trackDlg.error}</span>}
+            </label>
+          )}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

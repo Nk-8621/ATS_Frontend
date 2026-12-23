@@ -11,8 +11,8 @@ import { Pill } from '../../shared/components/pill/Pill';
 import { PlannedButton } from '../../shared/components/planned/Planned';
 import { useToast } from '../../shared/components/toast/Toast';
 import { formatDate } from '../../shared/helpers/dates';
-import { isClientStage, isInterviewPhase, roundLevel, roundsAtLevel, STAGE_NAME, STAGE_ORDER, stageStep } from '../../shared/constants/stages';
-import { panelRejectedMessage, panelRejectedRound, stageBlockReason } from '../../shared/helpers/stageRules';
+import { isClientStage, isInterviewPhase, roundLevel, roundsAtLevel, STAGE_NAME, STAGE_ORDER } from '../../shared/constants/stages';
+import { clientNameProblem, correctionKind, panelRejectedRound, roundsCancelledBy, stageBlockReason } from '../../shared/helpers/stageRules';
 import type { CandidateDetail, TrackEvent } from '../../shared/models/insights';
 import type { InterviewListItem } from '../../shared/models/interviews';
 import { insightsService } from '../../shared/services/api/insights.service';
@@ -68,7 +68,9 @@ export default function CandidatePage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [doc, setDoc] = useState<'resume' | 'pan' | null>(null);
   const [action, setAction] = useState<IvAction | null>(null);
-  const [confirm, setConfirm] = useState<{ title: string; text: string; ok: string; danger?: boolean; run: () => Promise<unknown> } | null>(null);
+  /** client: the dialog asks for the client name (moving to Client Submitted); run receives it. */
+  const [confirm, setConfirm] = useState<{ title: string; text: string; ok: string; danger?: boolean; client?: boolean; effects?: string[]; note?: string; run: (client?: string) => Promise<unknown> } | null>(null);
+  const [client, setClient] = useState<{ value: string; error?: string }>({ value: '' });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -112,7 +114,7 @@ export default function CandidatePage() {
   const inPipeline = c.screeningStatus === 'Shortlisted' && stage > 0;
   const step = rejected ? -1 : !inPipeline ? 0 : stage === 1 ? 1 : isInterviewPhase(stage) ? 2 : stage <= 8 ? 3 : 4;
   const closed = c.requisitionStatus === 'Closed';
-  const active = rounds.filter((v) => v.status === 'Scheduled' || v.status === 'Completed');
+  const active = rounds.filter((v) => v.status === 'Scheduled' || v.status === 'Held' || v.status === 'Completed');
   /** Next interview step (1-3) with no round booked yet: Round 1 / Client Round 1, Round 2 / Client Round 2, HR Round. */
   const nextLevel = [1, 2, 3].find((l) => !active.some((v) => roundLevel(v.stageId) === l));
   /** Suggested round for that step: the client round when the candidate is on the client path (the wizard offers both). */
@@ -146,20 +148,36 @@ export default function CandidatePage() {
     }
   };
 
-  const stageMenu: MenuAction[] = STAGES.filter(([s]) => s !== stage && (isHr || stageStep(s) >= stageStep(stage))).map(([s, name]) => ({
+  // Only the moves allowed now: the next stage, Rejected (and earlier stages for the HR Manager); after a panel rejection only Rejected.
+  const canMoveTo = (s: number) => (rejectedIn ? s === 10 : stageBlockReason([], isHr, stage || null, s, active, c.hireType === 'Client') === null);
+  const stageMenu: MenuAction[] = STAGES.filter(([s]) => s !== stage && canMoveTo(s)).map(([s, name]) => ({
     label: name,
-    disabledReason: (rejectedIn && s !== 10 ? panelRejectedMessage(rejectedIn) : stageBlockReason([], isHr, stage || null, s)) ?? undefined,
     icon: s === 10 ? 'circle-x' : 'arrow-right',
     danger: s === 10,
     separator: s === 10,
-    onSelect: () =>
+    onSelect: () => {
+      // Client Submitted asks for the client the profile is sent to (prefilled from the requisition).
+      setClient({ value: c.clientName ?? '' });
+      // The HR Manager's corrections (back, reopen, switch) say what they undo (agreed 23 Dec).
+      const kind = correctionKind([], stage || null, s);
+      const cancels = roundsCancelledBy([], stage || null, s, active).map((v) => `${v.roundName} on ${whenLabel(parseLocal(v.scheduledAt))} will be cancelled`);
       setConfirm({
-        title: `Move ${c.fullName} to ${name}?`,
-        text: `${c.fullName} is now at ${c.stageName}. The change is recorded in the activity.`,
-        ok: `Move to ${name}`,
+        title:
+          kind === 'reopen' ? `Reopen ${c.fullName} at ${name}?` : kind === 'switch' ? `Switch ${c.fullName} to ${name}?` : kind === 'back' ? `Move ${c.fullName} back to ${name}?` : `Move ${c.fullName} to ${name}?`,
+        text:
+          s === 10
+            ? `${c.fullName} is now at ${c.stageName}. Any open interviews are cancelled. The change is recorded in the activity.`
+            : kind
+              ? `${c.fullName} goes from ${c.stageName} to ${name}.`
+              : `${c.fullName} is now at ${c.stageName}. The change is recorded in the activity.`,
+        effects: kind ? (cancels.length ? cancels : ['Nothing else changes.']) : undefined,
+        note: kind ? `Any round after ${name} will have to be booked again. The change is recorded in the activity.` : undefined,
+        ok: kind === 'reopen' ? 'Reopen' : kind === 'switch' ? 'Switch' : kind === 'back' ? 'Move back' : `Move to ${name}`,
         danger: s === 10,
-        run: () => pipelineService.updateStage([c.applicationId], s),
-      }),
+        client: s === 11,
+        run: (clientName) => pipelineService.updateStage([c.applicationId], s, clientName),
+      });
+    },
   }));
 
   const days: { day: string; items: TrackEvent[] }[] = [];
@@ -519,8 +537,46 @@ export default function CandidatePage() {
         />
       )}
       {confirm && (
-        <ConfirmDialog title={confirm.title} confirmText={confirm.ok} danger={confirm.danger} busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => void run(confirm.run, 'Saved')}>
+        <ConfirmDialog
+          title={confirm.title}
+          confirmText={confirm.ok}
+          danger={confirm.danger}
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            if (confirm.client) {
+              const problem = clientNameProblem(client.value);
+              if (problem) {
+                setClient({ ...client, error: problem });
+                return;
+              }
+            }
+            void run(() => confirm.run(confirm.client ? client.value.trim() : undefined), 'Saved');
+          }}
+        >
           {confirm.text}
+          {confirm.effects && (
+            <ul style={{ margin: '6px 0 0 18px' }}>
+              {confirm.effects.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+          {confirm.note && (
+            <div className="mu" style={{ marginTop: 8 }}>
+              {confirm.note}
+            </div>
+          )}
+          {confirm.client && (
+            <label className="fld" style={{ display: 'block', marginTop: 12 }}>
+              <span className="lbl">
+                Client name <span className="req">*</span>
+              </span>
+              <input className="inp" maxLength={150} value={client.value} placeholder="e.g. Infosys" autoFocus onChange={(e) => setClient({ value: e.target.value })} />
+              <span className="mu mini">Prefilled from the requisition; change it if the profile goes to another client.</span>
+              {client.error && <span className="ferr" style={{ display: 'block' }}>{client.error}</span>}
+            </label>
+          )}
         </ConfirmDialog>
       )}
       <InterviewActionHost action={action} onClose={() => setAction(null)} onDone={() => void load()} />

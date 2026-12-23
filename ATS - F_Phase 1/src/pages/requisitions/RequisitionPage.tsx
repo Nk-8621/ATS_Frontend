@@ -21,6 +21,7 @@ import { EditRequisitionPanel, TimelineList } from './RequisitionExtras';
 import { daysOpen, ReqStatus } from './RequisitionsPage';
 import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 import { environment } from '../../environments/environment';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Requisition page (Concept 02): header facts, where its candidates are (Screening → Joined), and tabs:
@@ -30,7 +31,6 @@ import { environment } from '../../environments/environment';
 
 type Tab = 'summary' | 'profiles' | 'tracker' | 'jd' | 'post' | 'hist';
 const TABS: Tab[] = ['summary', 'profiles', 'tracker', 'jd', 'post', 'hist'];
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 const rejected = (c: CandidateListItem) => c.screeningStatus === 'Rejected' || c.stageId === 10;
 const STEPS: [string, (c: CandidateListItem) => boolean][] = [
@@ -50,12 +50,18 @@ export function nextAction(c: CandidateListItem): { icon: IconName; text: string
     if (c.callStatus === 'Not reachable') return { icon: 'phone', text: 'Try calling again', status: 'Not reachable' };
     return { icon: 'list-checks', text: 'Screening decision', status: `Called · ${c.callStatus}` };
   }
-  if (c.stageId === 1) return { icon: 'arrow-right', text: 'Move to Schedule Interview', status: 'Shortlisted' };
-  if (c.stageId === 2) return { icon: 'calendar-plus', text: 'Schedule Round 1', status: 'Interview: Schedule Interview' };
+  if (c.stageId === 1 || c.stageId === 2) return { icon: 'arrow-right', text: 'Move to Interview Schedule or Client Submitted', status: 'Shortlisted' };
   if (c.stageId === 7) return { icon: 'handshake', text: 'Release the offer', status: 'Selected' };
   if (c.stageId === 8) return { icon: 'user-check', text: 'Confirm joining', status: 'Offered' };
   if (c.stageId === 9 && !c.kekaPushedOn) return { icon: 'send', text: 'Enter in KEKA', status: 'Joined' };
   return null;
+}
+
+/** Where the next action is done: calls on Screening & calling, offer and joining on Offers & onboarding, the rest on the candidate page. */
+export function nextActionLink(c: CandidateListItem): string {
+  if (c.screeningStatus === 'Pending') return '/screening-calling';
+  if (c.stageId === 7 || c.stageId === 8 || c.stageId === 9) return '/offers';
+  return `/candidates/${c.applicationId}`;
 }
 
 export default function RequisitionPage() {
@@ -91,7 +97,7 @@ export default function RequisitionPage() {
       setReq(r);
       setCands(cs);
     } catch (e) {
-      setError(messageOf(e));
+      setError(errorMessage(e));
     }
   }, [requisitionId]);
 
@@ -127,7 +133,7 @@ export default function RequisitionPage() {
       setReq((r) => (r ? { ...r, ...u } : u));
       setNotice({ kind: 'success', text: `${req.reqCode} is now ${s}.` });
     } catch (e) {
-      setNotice({ kind: 'error', text: messageOf(e) });
+      setNotice({ kind: 'error', text: errorMessage(e) });
     }
   };
   const reassign = async (recruiterUserId: number) => {
@@ -136,7 +142,7 @@ export default function RequisitionPage() {
       setReq((r) => (r ? { ...r, ...u } : u));
       setNotice({ kind: 'success', text: `${req.reqCode} reassigned to ${u.recruiterName}.` });
     } catch (e) {
-      setNotice({ kind: 'error', text: messageOf(e) });
+      setNotice({ kind: 'error', text: errorMessage(e) });
     }
   };
   const moreActions: MenuAction[] = [

@@ -13,8 +13,7 @@ import {
   type ProfileFormValues,
 } from '../../validators/profileValidation';
 import { validateFile } from '../../validators/validation';
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
+import { errorMessage } from '../../helpers/errors';
 
 export type SaveProfileResult =
   | { ok: false } // the form has errors (shown on the fields)
@@ -83,7 +82,7 @@ export function useProfileForm() {
       setStarted(true);
       return { filled: found.length, hasText: r.hasText };
     } catch (err) {
-      return { error: err instanceof ApiError && err.fieldErrors.file?.[0] ? err.fieldErrors.file[0] : messageOf(err) };
+      return { error: err instanceof ApiError && err.fieldErrors.file?.[0] ? err.fieldErrors.file[0] : errorMessage(err) };
     } finally {
       setExtracting(false);
     }
@@ -152,14 +151,14 @@ export function useProfileForm() {
         try {
           saved = { ...saved, resume: await profilesService.uploadResume(requisitionId, saved.candidateId, resume) };
         } catch (err) {
-          failedUploads.push(`resume: ${messageOf(err)}`);
+          failedUploads.push(`resume: ${errorMessage(err)}`);
         }
       }
       if (pan) {
         try {
           saved = { ...saved, pan: await profilesService.uploadPan(requisitionId, saved.candidateId, pan) };
         } catch (err) {
-          failedUploads.push(`PAN copy: ${messageOf(err)}`);
+          failedUploads.push(`PAN copy: ${errorMessage(err)}`);
         }
       }
       return { ok: true, saved, failedUploads };

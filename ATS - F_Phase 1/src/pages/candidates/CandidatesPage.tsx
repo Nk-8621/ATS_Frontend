@@ -19,7 +19,7 @@ import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, type IvAction } from '../interviews/InterviewActions';
 import { errorText } from '../interviews/interviewUi';
-import { nextAction } from '../requisitions/RequisitionPage';
+import { nextAction, nextActionLink } from '../requisitions/RequisitionPage';
 import { AddCandidatePanel } from '../add-candidate/AddCandidatePanel';
 
 /*
@@ -226,10 +226,10 @@ export default function CandidatesPage() {
                               );
                             if (!a) return c.stageId === 9 && c.kekaPushedOn ? <span className="ns ns-ok"><Icon name="circle-check" size={14} />In KEKA</span> : <span className="ns ns-mu"><Icon name="circle-x" size={14} />No action</span>;
                             return (
-                              <span className="ns ns-act" title={`Added ${formatDate(c.createdOn.slice(0, 10))}`}>
+                              <Link className="ns ns-act linkbtn" to={nextActionLink(c)} title={`Added ${formatDate(c.createdOn.slice(0, 10))}`}>
                                 <Icon name={a.icon} size={14} />
                                 {a.text}
-                              </span>
+                              </Link>
                             );
                           })()}
                         </td>

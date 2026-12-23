@@ -333,7 +333,7 @@ export default function RecruiterDashboardPage() {
                   {(() => {
                     const ageing = openReqs.filter((r) => r.status === 'Open' && daysOpen(r) > AGEING_DAYS);
                     const noJd = openReqs.filter((r) => r.hasJd === false);
-                    const waiting = cands.filter((c) => c.screeningStatus === 'Shortlisted' && c.stageId === 2).length;
+                    const waiting = cands.filter((c) => c.screeningStatus === 'Shortlisted' && (c.stageId === 1 || c.stageId === 2)).length;
                     const items: { icon: IconName; tone: string; title: JSX.Element; sub: string; go: () => void }[] = [
                       ...ageing.map((r) => ({
                         icon: 'clock' as IconName,

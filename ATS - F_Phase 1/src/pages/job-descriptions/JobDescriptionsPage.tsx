@@ -28,6 +28,7 @@ import {
   type NewRequisitionErrors,
   type NewRequisitionForm,
 } from '../../shared/validators/requisitionValidation';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Job descriptions (Concept 02): requisitions on the left with how complete their JD is (x of 6 fields);
@@ -75,8 +76,6 @@ function fieldErrorsFrom(err: ApiError): JdFormErrors {
   return out;
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
-
 export default function JobDescriptionsPage() {
   const { user } = useCurrentUser();
   const isHr = user?.role === 'HR Manager';
@@ -113,7 +112,7 @@ export default function JobDescriptionsPage() {
     try {
       setList(await jobDescriptionsService.list());
     } catch (e) {
-      setListError(messageOf(e));
+      setListError(errorMessage(e));
     } finally {
       setListLoading(false);
     }
@@ -168,7 +167,7 @@ export default function JobDescriptionsPage() {
       setDetail(jd);
       setForm(toForm(jd));
     } catch (e) {
-      setDetailError(messageOf(e));
+      setDetailError(errorMessage(e));
     } finally {
       setDetailLoading(false);
     }
@@ -256,7 +255,7 @@ export default function JobDescriptionsPage() {
           const uploaded = await jobDescriptionsService.uploadFile(saved.requisitionId, file);
           saved = { ...saved, jdFile: uploaded };
         } catch (uploadErr) {
-          fileFailed = messageOf(uploadErr);
+          fileFailed = errorMessage(uploadErr);
         }
       }
       setDetail(saved);
@@ -286,7 +285,7 @@ export default function JobDescriptionsPage() {
         });
         setReqErrors(req);
       }
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setNotice({ kind: 'error', text: errorMessage(err) });
     } finally {
       setSaving(false);
     }

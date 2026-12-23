@@ -265,6 +265,70 @@ export function CancelInterviewDialog({
   );
 }
 
+/* ---------------------------------------------------------------- interview status */
+
+export type StatusChoice = 'held' | 'reschedule' | 'cancel' | 'noshow';
+const STATUS_CHOICES: { value: StatusChoice; label: string; hint: string }[] = [
+  { value: 'held', label: 'Interview held', hint: 'Then add the panel feedback.' },
+  { value: 'reschedule', label: 'Rescheduled', hint: 'Pick a new date and time.' },
+  { value: 'cancel', label: 'Cancelled', hint: 'Choose the reason.' },
+  { value: 'noshow', label: 'No-show', hint: 'The candidate did not attend.' },
+];
+
+/** After the interview time: the recruiter or HR Manager records what happened before any feedback is added. */
+export function InterviewStatusDialog({
+  v,
+  onClose,
+  onHeld,
+  onChoose,
+}: {
+  v: InterviewListItem;
+  onClose: () => void;
+  /** Called with the saved interview once it is recorded as held. */
+  onHeld: (d: InterviewDetail) => void;
+  /** Rescheduled, Cancelled or No-show: open that form. */
+  onChoose: (choice: Exclude<StatusChoice, 'held'>) => void;
+}) {
+  const [choice, setChoice] = useState<StatusChoice>('held');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const ok = async () => {
+    if (choice !== 'held') {
+      onChoose(choice);
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      onHeld(await interviewsService.markHeld(v.interviewId));
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <ConfirmDialog title={`What happened in ${v.roundName} for ${v.candidateName}?`} confirmText={choice === 'held' ? 'Save and add feedback' : 'Continue'} busy={busy} onCancel={onClose} onConfirm={() => void ok()}>
+      <p style={{ margin: '0 0 12px' }}>
+        {ivTitle(v)} · {whenLabel(parseLocal(v.scheduledAt))}. Record the interview status before adding feedback.
+      </p>
+      <div role="radiogroup" aria-label="Interview status" style={{ display: 'grid', gap: 8 }}>
+        {STATUS_CHOICES.map((c) => (
+          <label key={c.value} className="chk" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input type="radio" name="iv-status" checked={choice === c.value} onChange={() => setChoice(c.value)} />
+            <span>
+              <b>{c.label}</b>
+              <span className="mu" style={{ display: 'block' }}>
+                {c.hint}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <Werr text={error} />
+    </ConfirmDialog>
+  );
+}
+
 /* ---------------------------------------------------------------- scorecard */
 
 export function ScorecardForm({

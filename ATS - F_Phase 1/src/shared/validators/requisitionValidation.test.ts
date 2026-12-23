@@ -30,3 +30,22 @@ describe('validateNewRequisition', () => {
     expect(validateNewRequisition({ ...ok, recruiterUserId: '3' }, true)).toEqual({});
   });
 });
+
+describe('openings format', () => {
+  it.each(['1e2', '2.0', '0', '-1', '1000', 'abc'])('rejects %s', (openings) => {
+    expect(validateNewRequisition({ title: 'Dev', location: 'Pune', openings, recruiterUserId: '2' }, true).openings).toBeDefined();
+  });
+});
+
+describe('role name and location content', () => {
+  const form = (title: string, location: string): NewRequisitionForm => ({ title, location, openings: '1', recruiterUserId: '' });
+  it('refuses symbol-only or number-only role names and bad locations', () => {
+    expect(validateNewRequisition(form('@@@###', 'Hyderabad'), false).title).toBeDefined();
+    expect(validateNewRequisition(form('12345', 'Hyderabad'), false).title).toBeDefined();
+    expect(validateNewRequisition(form('<script>alert(1)</script>', 'Hyderabad'), false).title).toBeDefined();
+    expect(validateNewRequisition(form('.NET Developer', '@@@'), false).location).toBeDefined();
+  });
+  it('accepts normal values without empty error keys', () => {
+    expect(validateNewRequisition(form('.NET Developer', 'Hyderabad, Telangana'), false)).toStrictEqual({});
+  });
+});

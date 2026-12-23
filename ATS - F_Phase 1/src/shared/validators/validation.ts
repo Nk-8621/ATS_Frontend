@@ -1,4 +1,5 @@
 import type { HireType } from '../models/common';
+import { type TextKind, textProblem } from './textRules';
 
 /** 500 KB limit agreed on 3 Dec. */
 export const MAX_FILE_BYTES = 500 * 1024;
@@ -13,6 +14,17 @@ export const JD_LIMITS = {
   keySkills: 1000,
   responsibilities: 4000,
 } as const;
+
+/** Which content rule each JD text field follows. */
+const JD_TEXT_KINDS: Record<keyof typeof JD_LIMITS, TextKind> = {
+  clientName: 'text',
+  experienceRequired: 'experience',
+  qualification: 'text',
+  budgetRange: 'budget',
+  noticePeriod: 'notice',
+  keySkills: 'text',
+  responsibilities: 'text',
+};
 
 export interface JdFormValues {
   hireType: HireType;
@@ -61,9 +73,13 @@ export function validateJobDescription(values: JdFormValues): JdFormErrors {
 
   (Object.keys(JD_LIMITS) as (keyof typeof JD_LIMITS)[]).forEach((field) => {
     const value = values[field];
-    if (value.trim().length > JD_LIMITS[field] && !errors[field]) {
+    if (errors[field]) return;
+    if (value.trim().length > JD_LIMITS[field]) {
       errors[field] = `Keep this under ${JD_LIMITS[field]} characters.`;
+      return;
     }
+    const problem = textProblem(value, JD_TEXT_KINDS[field]);
+    if (problem) errors[field] = problem;
   });
 
   return errors;

@@ -7,7 +7,8 @@ import { ApiError } from '../../../models/api-error';
 import type { InterviewRound, PipelineItem, PipelineStage, SaveInterviewRequest } from '../../../models/common';
 import { mockCurrentUser } from '../users.service';
 import { mockDelay, mockRequisitions } from './mockStore';
-import { isPairSwitch, MOVE_BACK_HR_ONLY } from '../../../helpers/stageRules';
+import { CLIENT_HIRE_ONLY, isForwardSkip, isPairSwitch, MOVE_BACK_HR_ONLY, skipMessage } from '../../../helpers/stageRules';
+import { isClientStage } from '../../../constants/stages';
 
 export const mockStages: PipelineStage[] = STAGE_ORDER.map((id) => ({
   stageId: id,
@@ -17,6 +18,8 @@ export const mockStages: PipelineStage[] = STAGE_ORDER.map((id) => ({
 }));
 
 const stageName = (id: number) => mockStages.find((s) => s.stageId === id)?.name ?? 'Shortlisted';
+
+const CLIENT_HIRES: Record<number, string> = { 1: 'Acme Retail', 3: 'Globex Pharma', 4: 'Acme Retail' };
 
 function item(applicationId: number, requisitionId: number, candidateName: string, stageId: number): PipelineItem {
   const r = mockRequisitions.find((x) => x.requisitionId === requisitionId)!;
@@ -38,6 +41,9 @@ function item(applicationId: number, requisitionId: number, candidateName: strin
     recruiterName: r.recruiterName,
     stageId,
     stageName: stageName(stageId),
+    // Sample requisitions 1, 3 and 4 are client hires (see mockJobDescriptions).
+    isClientHire: CLIENT_HIRES[requisitionId] !== undefined,
+    requisitionClientName: CLIENT_HIRES[requisitionId] ?? null,
     interviews,
   };
 }
@@ -75,17 +81,27 @@ export const mockPipeline = {
     return mockStages;
   },
 
-  async updateStage(applicationIds: number[], stageId: number): Promise<PipelineItem[]> {
+  async updateStage(applicationIds: number[], stageId: number, clientName?: string): Promise<PipelineItem[]> {
     await mockDelay();
     const mine = visible();
     const chosen = applicationIds.map((id) => mine.find((i) => i.applicationId === id));
     if (chosen.some((c) => !c)) throw new ApiError(404, 'One or more selected candidates were not found in your pipeline.');
+    const inHouse = isClientStage(stageId) ? chosen.filter((c) => c!.isClientHire === false) : [];
+    if (inHouse.length) throw new ApiError(400, `${CLIENT_HIRE_ONLY} Not moved: ${inHouse.map((c) => c!.candidateName).join(', ')}.`);
+    const skipped = chosen.filter((c) => isForwardSkip([], c!.stageId, stageId));
+    if (skipped.length) throw new ApiError(400, `${skipMessage(skipped[0]!.stageId)} Not moved: ${skipped.map((c) => c!.candidateName).join(', ')}.`);
     const blocked = (c: PipelineItem) => isPairSwitch(c.stageId, stageId) || stageStep(stageId) < stageStep(c.stageId);
     if (mockCurrentUser().role !== 'HR Manager' && chosen.some((c) => blocked(c!)))
       throw new ApiError(400, `${MOVE_BACK_HR_ONLY} Not moved: ${chosen.filter((c) => blocked(c!)).map((c) => c!.candidateName).join(', ')}.`);
     chosen.forEach((c) => {
+      const from = c!.stageId;
       c!.stageId = stageId;
       c!.stageName = stageName(stageId);
+      if (stageId === 11) c!.submittedToClient = clientName ?? null;
+      // Rejected: open interviews (no feedback yet) are cancelled, so they drop out of the list.
+      if (stageId === 10) c!.interviews = c!.interviews.filter((v) => !!v.feedback || v.status === 'Completed');
+      // Moved back: rounds after the new stage without feedback are cancelled.
+      else if (stageStep(stageId) < stageStep(from)) c!.interviews = c!.interviews.filter((v) => stageStep(v.stageId) <= stageStep(stageId) || !!v.feedback);
     });
     return chosen.map((c) => copy(c!));
   },

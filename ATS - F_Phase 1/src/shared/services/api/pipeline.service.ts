@@ -8,7 +8,7 @@ import { mockPipeline } from './mock/mockPipeline';
   Interview Pipeline API (Ats.Api - PipelineController)
   GET   /api/pipeline[?requisitionId=&recruiterUserId=]          -> PipelineItem[] (shortlisted candidates)
   GET   /api/pipeline-stages                                    -> PipelineStage[]
-  PATCH /api/pipeline/stage                                     <- { applicationIds, stageId } -> PipelineItem[]
+  PATCH /api/pipeline/stage                                     <- { applicationIds, stageId, clientName? } -> PipelineItem[]
   PUT   /api/pipeline/{applicationId}/interviews/{stageId}      <- SaveInterviewRequest -> PipelineItem
         (stageId 4 = Round 1, 5 = Round 2, 6 = HR Round)
 */
@@ -21,8 +21,9 @@ const live = {
     return httpService.get<PipelineItem[]>(`${apis.pipeline}${qs ? `?${qs}` : ''}`);
   },
   stages: () => httpService.get<PipelineStage[]>(apis.pipelineStages),
-  updateStage: (applicationIds: number[], stageId: number) =>
-    httpService.patch<PipelineItem[]>(apis.pipelineStage, { applicationIds, stageId }),
+  /** clientName is required when moving to Client Submitted. */
+  updateStage: (applicationIds: number[], stageId: number, clientName?: string) =>
+    httpService.patch<PipelineItem[]>(apis.pipelineStage, { applicationIds, stageId, clientName }),
   saveInterview: (applicationId: number, stageId: number, body: SaveInterviewRequest) =>
     httpService.put<PipelineItem>(apis.pipelineInterview(applicationId, stageId), body),
 };

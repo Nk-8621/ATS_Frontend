@@ -7,10 +7,10 @@ import { ApiError } from '../../shared/models/api-error';
 import type { Requisition } from '../../shared/models/common';
 import type { TimelineItem } from '../../shared/models/insights';
 import { insightsService } from '../../shared/services/api/insights.service';
+import { textProblem } from '../../shared/validators/textRules';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /* Requisition edit (role name, location, openings) and activity timeline, opened from the Requisitions list. */
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export function EditRequisitionPanel({ requisition, onClose, onSaved }: { requisition: Requisition; onClose: () => void; onSaved: (r: Requisition) => void }) {
   const [title, setTitle] = useState(requisition.title);
@@ -21,10 +21,14 @@ export function EditRequisitionPanel({ requisition, onClose, onSaved }: { requis
 
   const save = async () => {
     const e: Record<string, string> = {};
+    const titleProblem = textProblem(title, 'text');
+    const locationProblem = textProblem(location, 'location');
     if (!title.trim()) e.title = 'Enter the role name.';
     else if (title.trim().length > 150) e.title = 'Keep the role name under 150 characters.';
+    else if (titleProblem) e.title = titleProblem;
     if (!location.trim()) e.location = 'Enter the location.';
     else if (location.trim().length > 100) e.location = 'Keep the location under 100 characters.';
+    else if (locationProblem) e.location = locationProblem;
     const n = Number(openings);
     if (!Number.isInteger(n) || n < 1 || n > 999) e.openings = 'Openings must be between 1 and 999.';
     setErrors(e);
@@ -36,7 +40,7 @@ export function EditRequisitionPanel({ requisition, onClose, onSaved }: { requis
       setErrors(
         err instanceof ApiError && Object.keys(err.fieldErrors).length
           ? Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0]]))
-          : { form: messageOf(err) },
+          : { form: errorMessage(err) },
       );
       setBusy(false);
     }
@@ -76,7 +80,7 @@ export function TimelineList({ requisitionId }: { requisitionId: number }) {
   const [items, setItems] = useState<TimelineItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    insightsService.timeline(requisitionId).then(setItems).catch((e) => setError(messageOf(e)));
+    insightsService.timeline(requisitionId).then(setItems).catch((e) => setError(errorMessage(e)));
   }, [requisitionId]);
   const when = (utc: string) => {
     const d = new Date(`${utc}Z`);

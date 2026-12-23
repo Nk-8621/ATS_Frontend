@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { STAGE_ID_BY_NAME, stageStep } from '../../shared/constants/stages';
+import { STAGE_ID_BY_NAME, STAGE_NAME } from '../../shared/constants/stages';
+import { nextStagesOf } from '../../shared/helpers/stageRules';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
@@ -25,9 +26,11 @@ import {
   detailsText,
   endOf,
   errorText,
+  canMarkHeld,
   inProgress,
   ivState,
   ivTitle,
+  needsStatus,
   parseLocal,
   relTime,
   submittedCount,
@@ -47,10 +50,7 @@ const EVENT_ICON: Record<string, IconName> = {
   Feedback: 'message',
 };
 /** Stage after a "Further round" decision (Round 1 → Round 2, Round 2 → HR Round). */
-/** After a "Further round" result: the next round stage, staying on the client path after a client round. */
-const NEXT_STAGE: Record<number, [number, string]> = { 4: [5, 'Round 2'], 12: [13, 'Client Round 2'], 5: [6, 'HR Round'], 13: [6, 'HR Round'] };
 /** Pipeline step of a stage name (paired stages share a step); -1 when unknown. */
-const stageIndex = (s: string | null) => (s && STAGE_ID_BY_NAME[s] ? stageStep(STAGE_ID_BY_NAME[s]) : -1);
 
 export default function InterviewDetailsPage() {
   const { interviewId } = useParams();
@@ -128,7 +128,9 @@ export default function InterviewDetailsPage() {
     <div className="dbanner b-warn">
       <Icon name="alert" size={16} />
       <span>
-        Interview ended {relTime(endOf(d))}. {submittedCount(d)} of {d.panel.length} scorecards submitted.
+        {needsStatus(d)
+          ? `Interview time ended ${relTime(endOf(d))}. Record what happened (held, rescheduled, cancelled or no-show) before adding feedback.`
+          : `Interview held. ${submittedCount(d)} of ${d.panel.length} scorecards submitted.`}
       </span>
     </div>
   ) : (
@@ -148,8 +150,18 @@ export default function InterviewDetailsPage() {
     const n = vals.filter((x): x is number => !!x);
     return n.length ? (n.reduce((a, b) => a + b, 0) / n.length).toFixed(1) : '–';
   };
-  const next = NEXT_STAGE[d.stageId];
   const stage = d.candidateStage;
+  /** After this round is completed (not rejected): move the candidate to this round's stage, or to Selected after the HR Round. */
+  const candidateStageId = stage ? STAGE_ID_BY_NAME[stage] ?? null : null;
+  const nextId =
+    d.status !== 'Completed' || d.outcome === 'Rejected'
+      ? undefined
+      : nextStagesOf(candidateStageId).includes(d.stageId)
+        ? d.stageId
+        : d.stageId === 6 && candidateStageId === 6
+          ? 7
+          : undefined;
+  const next: [number, string] | undefined = nextId ? [nextId, STAGE_NAME[nextId]] : undefined;
 
   const history: InterviewListItem[] = [...d.otherRounds, d].sort((a, b) => parseLocal(a.scheduledAt).getTime() - parseLocal(b.scheduledAt).getTime());
 
@@ -185,11 +197,19 @@ export default function InterviewDetailsPage() {
             </button>
           ) : (
             <>
-              {ended && s !== 'done' && (
-                <button type="button" className="btn" onClick={() => setAction({ kind: 'feedback', interviewId: d.interviewId })}>
-                  <Icon name="message-plus" size={15} />
-                  Give feedback
+              {d.status === 'Scheduled' && canMarkHeld(d) ? (
+                <button type="button" className="btn" onClick={() => setAction({ kind: 'status', v: d })}>
+                  <Icon name="list-checks" size={15} />
+                  Update status
                 </button>
+              ) : (
+                ended &&
+                s !== 'done' && (
+                  <button type="button" className="btn" onClick={() => setAction({ kind: 'feedback', interviewId: d.interviewId })}>
+                    <Icon name="message-plus" size={15} />
+                    Give feedback
+                  </button>
+                )
               )}
               {s !== 'done' && noScorecard && (
                 <button type="button" className="btn o" onClick={() => setAction({ kind: 'reschedule', v: d })}>
@@ -426,16 +446,10 @@ export default function InterviewDetailsPage() {
                             <span className="mu">Candidate is rejected.</span>
                           ) : (
                             <>
-                              {d.outcome === 'Further round' && next && stageIndex(stage) < stageIndex(next[1]) && (
-                                <button type="button" className="btn" onClick={() => setStageChange(next)}>
-                                  <Icon name="arrow-right" size={15} />
+                              {next && (
+                                <button type="button" className={d.outcome === 'Selected' || d.outcome === 'Further round' ? 'btn' : 'btn o'} onClick={() => setStageChange(next)}>
+                                  <Icon name={next[0] === 7 ? 'badge-check' : 'arrow-right'} size={15} />
                                   Move to {next[1]}
-                                </button>
-                              )}
-                              {stageIndex(stage) < stageIndex('Selected') && (
-                                <button type="button" className={d.outcome === 'Selected' ? 'btn' : 'btn o'} onClick={() => setStageChange([7, 'Selected'])}>
-                                  {d.outcome === 'Selected' && <Icon name="badge-check" size={15} />}
-                                  {d.outcome === 'Selected' ? 'Move to Selected' : 'Select'}
                                 </button>
                               )}
                               <button type="button" className="btn o" onClick={() => setStageChange([10, 'Rejected'])}>
@@ -449,9 +463,9 @@ export default function InterviewDetailsPage() {
                         <div className="empty">
                           <b>No scorecards yet</b>Record each panel member's feedback.
                           <div style={{ marginTop: 12 }}>
-                            <button type="button" className="btn" onClick={() => setAction({ kind: 'feedback', interviewId: d.interviewId })}>
+                            <button type="button" className="btn" onClick={() => setAction(d.status === 'Scheduled' ? { kind: 'status', v: d } : { kind: 'feedback', interviewId: d.interviewId })}>
                               <Icon name="message-plus" size={15} />
-                              Give feedback
+                              {d.status === 'Scheduled' ? 'Update status' : 'Give feedback'}
                             </button>
                           </div>
                         </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
@@ -67,6 +68,9 @@ export default function ReportsPage() {
   useEffect(() => {
     if (isHr) usersService.recruiters().then(setRecruiters).catch(() => setRecruiters([]));
   }, [isHr]);
+
+  // Reports are for the HR Manager only; a recruiter opening the address directly goes to the dashboard.
+  if (user && !isHr) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="page">

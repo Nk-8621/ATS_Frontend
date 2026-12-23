@@ -23,7 +23,7 @@ export const STAGE = {
 export const STAGE_NAME: Record<number, string> = {
   1: 'Shortlisted',
   2: 'Schedule Interview',
-  3: 'Interview Scheduled',
+  3: 'Interview Schedule',
   4: 'Round 1',
   5: 'Round 2',
   6: 'HR Round',
@@ -43,7 +43,8 @@ export const STAGE_ID_BY_NAME: Record<string, number> = Object.fromEntries(Objec
 export const STAGE_STEP: Record<number, number> = { 1: 1, 2: 2, 3: 3, 11: 3, 4: 4, 12: 4, 5: 5, 13: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10 };
 
 /** All stages in pipeline order, each client stage right after the stage it pairs with. */
-export const STAGE_ORDER = [1, 2, 3, 11, 4, 12, 5, 13, 6, 7, 8, 9, 10];
+/** Schedule Interview (2) is retired (23 Dec) and no longer listed; older records may still show its name. */
+export const STAGE_ORDER = [1, 3, 11, 4, 12, 5, 13, 6, 7, 8, 9, 10];
 
 /** The other stage of a pair, if the stage has one. */
 export const PAIRED_STAGE: Record<number, number> = { 3: 11, 11: 3, 4: 12, 12: 4, 5: 13, 13: 5 };
@@ -66,7 +67,7 @@ export const isClientStage = (stageId: number | null | undefined) => stageId != 
 export const isInInterview = (stageId: number | null | undefined) =>
   stageId != null && ((stageId >= 3 && stageId <= 6) || isClientStage(stageId));
 
-/** Shortlisted up to HR Round, client stages included: interviews can still be scheduled. */
+/** Shortlisted up to HR Round, client stages included: interviews can be booked (booking Round 1 moves the candidate to Interview Scheduled). */
 export const isInterviewPhase = (stageId: number | null | undefined) =>
   stageId != null && ((stageId >= 1 && stageId <= 6) || isClientStage(stageId));
 

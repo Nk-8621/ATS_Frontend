@@ -3,9 +3,9 @@ import type { StatusTrackerRow } from '../models/common';
 /* Rules from the management prototype (Status tracker). */
 
 /** Interview and offer stages in order; Selected, Offered and Joined count as later steps. */
-const PIPELINE_STEPS = ['Schedule Interview', 'Interview Scheduled', 'Round 1', 'Round 2', 'HR Round', 'Selected', 'Offered', 'Joined'];
+const PIPELINE_STEPS = ['Schedule Interview', 'Interview Schedule', 'Interview Scheduled', 'Round 1', 'Round 2', 'HR Round', 'Selected', 'Offered', 'Joined'];
 /** Client stages count as the step they pair with. */
-const PAIR_OF: Record<string, string> = { 'Client Submitted': 'Interview Scheduled', 'Client Round 1': 'Round 1', 'Client Round 2': 'Round 2' };
+const PAIR_OF: Record<string, string> = { 'Client Submitted': 'Interview Schedule', 'Client Round 1': 'Round 1', 'Client Round 2': 'Round 2' };
 
 /** One-line overall status, e.g. "Calling: Call back", "Interview: Round 2", "Onboarded". */
 export function overallStatus(r: StatusTrackerRow): string {

@@ -44,8 +44,18 @@ describe('validateJobDescription', () => {
   });
 
   it('enforces maximum lengths', () => {
-    expect(validateJobDescription({ ...base, budgetRange: 'x'.repeat(51) }).budgetRange).toBeDefined();
-    expect(validateJobDescription({ ...base, budgetRange: 'x'.repeat(50) }).budgetRange).toBeUndefined();
+    expect(validateJobDescription({ ...base, budgetRange: '9'.repeat(51) }).budgetRange).toBeDefined();
+    expect(validateJobDescription({ ...base, budgetRange: '9'.repeat(50) }).budgetRange).toBeUndefined();
+  });
+
+  it('applies the text rules to JD fields', () => {
+    const errors = validateJobDescription({
+      ...base, hireType: 'Client', clientName: '@@@', qualification: '###', experienceRequired: 'Senior',
+      budgetRange: 'Negotiable', noticePeriod: '---', keySkills: '<b>C#</b>',
+    });
+    expect(Object.keys(errors).sort()).toEqual(['budgetRange', 'clientName', 'experienceRequired', 'keySkills', 'noticePeriod', 'qualification']);
+    expect(validateJobDescription({ ...base, hireType: 'Client', clientName: 'Acme Corp', qualification: 'B.Tech / MBA (HR)',
+      experienceRequired: '3-5 years', budgetRange: '10-14 LPA', noticePeriod: 'Immediate' })).toEqual({});
   });
 });
 

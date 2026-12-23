@@ -84,8 +84,13 @@ export function ivState(v: InterviewListItem, now = new Date()): IvState {
   if (v.status === 'Cancelled') return 'cx';
   if (v.status === 'NoShow') return 'ns';
   if (v.status === 'Completed') return 'done';
+  if (v.status === 'Held') return 'due';
   return endOf(v) <= now ? 'due' : 'up';
 }
+/** The interview time has passed but nobody has recorded what happened yet (held, rescheduled, cancelled or no-show). */
+export const needsStatus = (v: InterviewListItem, now = new Date()) => v.status === 'Scheduled' && endOf(v) <= now;
+/** Can be recorded as held: still scheduled and the start time has passed. */
+export const canMarkHeld = (v: InterviewListItem, now = new Date()) => v.status === 'Scheduled' && parseLocal(v.scheduledAt) <= now;
 export const inProgress = (v: InterviewListItem, now = new Date()) =>
   v.status === 'Scheduled' && parseLocal(v.scheduledAt) <= now && endOf(v) > now;
 export const submittedCount = (v: InterviewListItem) => v.panel.filter((p) => p.submitted).length;
@@ -96,7 +101,7 @@ export function StatusPill({ v }: { v: InterviewListItem }) {
   if (s === 'cx') return <Pill tone="gray">Cancelled</Pill>;
   if (s === 'ns') return <Pill tone="err">No-show</Pill>;
   if (s === 'done') return <Pill tone="ok">Completed</Pill>;
-  if (s === 'due') return <Pill tone="warn">Feedback pending</Pill>;
+  if (s === 'due') return <Pill tone="warn">{needsStatus(v) ? 'Status pending' : 'Feedback pending'}</Pill>;
   if (inProgress(v)) return <Pill tone="teal">In progress</Pill>;
   return v.rescheduleCount > 0 ? <Pill tone="vio">Rescheduled</Pill> : <Pill tone="info">Scheduled</Pill>;
 }

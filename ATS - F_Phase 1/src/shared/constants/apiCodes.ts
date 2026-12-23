@@ -47,6 +47,7 @@ export const apis = {
   interviewCriteria: '/interviews/criteria',
   interviewReschedule: (interviewId: number) => `/interviews/${interviewId}/reschedule`,
   interviewCancel: (interviewId: number) => `/interviews/${interviewId}/cancel`,
+  interviewHeld: (interviewId: number) => `/interviews/${interviewId}/held`,
   interviewScorecard: (interviewId: number, interviewerId: number) => `/interviews/${interviewId}/scorecards/${interviewerId}`,
   interviewPanel: '/interview-panel',
 

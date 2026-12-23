@@ -3,7 +3,7 @@ import { apis } from '../../constants/apiCodes';
 import type {
   ScreeningResponse,
   UpdateScreeningRequest
-} from '../../models/screnningscalling';
+} from '../../models/screeningCalling';
 import { httpService } from '../http/http.service';
 
 const live = {

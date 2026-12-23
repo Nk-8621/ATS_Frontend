@@ -184,6 +184,8 @@ export interface PipelineStage {
 
 /** One interview round of a candidate. */
 export interface InterviewRound {
+  /** Id of the interview (absent in sample-data mode). */
+  interviewId?: number;
   stageId: number; // 4 = Round 1, 5 = Round 2, 6 = HR Round
   roundName: string;
   scheduledAt: string; // India local date-time, e.g. "2026-12-10T11:00:00"
@@ -208,6 +210,12 @@ export interface PipelineItem {
   recruiterName: string;
   stageId: number;
   stageName: string;
+  /** Client the profile was sent to (Client Submitted and the client rounds). */
+  submittedToClient?: string | null;
+  /** The requisition's client, used to prefill the client name. */
+  requisitionClientName?: string | null;
+  /** False when the requisition is an in-house hire: Client Submitted and the client rounds are not offered (23 Dec). */
+  isClientHire?: boolean;
   interviews: InterviewRound[];
 }
 

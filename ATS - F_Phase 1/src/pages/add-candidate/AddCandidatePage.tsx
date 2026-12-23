@@ -10,14 +10,13 @@ import { useProfileForm } from '../../shared/components/profile-form/useProfileF
 import type { Requisition } from '../../shared/models/common';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   + Add Candidate (recruiters and HR Manager): add one candidate profile to any open requisition
   the user can see. Same form and rules as Requisitions → Profiles.
   Not in this version: bulk CSV upload, resume parsing.
 */
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export default function AddCandidatePage() {
   const { user, loading: userLoading, error: userError } = useCurrentUser();
@@ -38,7 +37,7 @@ export default function AddCandidatePage() {
       // Candidates are added to requisitions that are still open or on hold.
       setRequisitions((await requisitionsService.list()).filter((r) => r.status !== 'Closed'));
     } catch (e) {
-      setLoadError(messageOf(e));
+      setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -74,7 +73,7 @@ export default function AddCandidatePage() {
       );
       form.reset(true); // keep the requisition and source for the next candidate
     } catch (err) {
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setNotice({ kind: 'error', text: errorMessage(err) });
     } finally {
       setSaving(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });

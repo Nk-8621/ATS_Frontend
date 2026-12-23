@@ -1,6 +1,7 @@
 /* Interview Management API contracts (Ats.Api - InterviewsController). Times are India local "yyyy-MM-ddTHH:mm:ss". */
 
-export type InterviewStatus = 'Scheduled' | 'Completed' | 'Cancelled' | 'NoShow';
+/** Held = recorded as held by the recruiter or HR Manager; scorecards can then be added. */
+export type InterviewStatus = 'Scheduled' | 'Held' | 'Completed' | 'Cancelled' | 'NoShow';
 export type InterviewMode = 'Online' | 'Offline' | 'Telephonic';
 export type RoundType = 'Technical' | 'Managerial' | 'HR' | 'Client';
 export type Recommendation = 'Selected' | 'Further round' | 'On hold' | 'Rejected';
@@ -71,7 +72,7 @@ export interface Scorecard {
 }
 
 export interface InterviewEvent {
-  eventType: 'Scheduled' | 'Rescheduled' | 'Edited' | 'Cancelled' | 'NoShow' | 'Feedback';
+  eventType: 'Scheduled' | 'Rescheduled' | 'Edited' | 'Held' | 'Cancelled' | 'NoShow' | 'Feedback';
   details: string;
   createdByName: string;
   createdOn: string;

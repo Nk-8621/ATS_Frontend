@@ -15,7 +15,7 @@ import type {
   SchedulableCandidate,
 } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
-import { isClientStage, PAIRED_STAGE, STAGE_ID_BY_NAME } from '../../shared/constants/stages';
+import { PAIRED_STAGE, STAGE_ID_BY_NAME, STAGE_NAME } from '../../shared/constants/stages';
 import { pairSwitchMessage } from '../../shared/helpers/stageRules';
 import {
   DURATIONS,
@@ -87,7 +87,6 @@ export default function ScheduleWizard({
   const [phone, setPhone] = useState(edit?.contactPhone ?? edit?.candidate.mobile ?? '');
   const [note, setNote] = useState(edit?.candidateNote ?? '');
   const [panelNote, setPanelNote] = useState(edit?.panelNote ?? '');
-  const [move, setMove] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -177,7 +176,7 @@ export default function ScheduleWizard({
       else if (!unchanged && slotState(time)[0] !== 'free') e.scheduledAt = slotState(time)[1];
     }
     if (st === 3) {
-      if (mode === 'Online' && link.trim().length < 8) e.meetingLink = 'Paste the meeting link (at least 8 characters).';
+      if (mode === 'Online' && !/^https?:\/\/[^\s/]+\.[^\s/]{2,}\S*$/i.test(link.trim())) e.meetingLink = 'Paste the full meeting link, starting with https://';
       if (mode === 'Telephonic' && !/^[6-9]\d{9}$/.test(phone)) e.contactPhone = 'Enter a 10-digit mobile number starting with 6–9.';
     }
     return e;
@@ -213,7 +212,7 @@ export default function ScheduleWizard({
       candidateNote: note.trim() || null,
       panelNote: panelNote.trim() || null,
       interviewerIds: panel,
-      moveToInterviewScheduled: move,
+      moveToInterviewScheduled: true,
     };
     setBusy(true);
     setSaveError(null);
@@ -688,11 +687,11 @@ export default function ScheduleWizard({
               </div>
             ))}
           </div>
-          {!edit && candidate && ['Shortlisted', 'Schedule Interview'].includes(candidate.stageName) && (
-            <label className="chk" style={{ marginTop: 14 }}>
-              <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
-              Move {candidateName.split(' ')[0]} to&nbsp;<b>{isClientStage(stageId) ? 'Client Submitted' : 'Interview Scheduled'}</b>
-            </label>
+          {!edit && candidate && candidate.stageName !== STAGE_NAME[stageId] && (
+            <div className="hint-line" style={{ marginTop: 14 }}>
+              <Icon name="info" size={14} />
+              {candidateName.split(' ')[0]} will move to&nbsp;<b>{STAGE_NAME[stageId]}</b>.
+            </div>
           )}
           <div className="wsec">
             <h4>Notifications</h4>

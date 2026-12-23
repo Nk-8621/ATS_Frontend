@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
-import type { ScreeningResponse, UpdateScreeningRequest, EditForm } from '../../shared/models/screnningscalling';
+import type { ScreeningResponse, UpdateScreeningRequest, EditForm } from '../../shared/models/screeningCalling';
 import type { UserSummary, Requisition } from '../../shared/models/common';
 import { screeningCallingService } from '../../shared/services/api/screeningCalling.service';
 import { usersService } from '../../shared/services/api/users.service';

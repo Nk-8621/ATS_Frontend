@@ -36,6 +36,7 @@ import {
   ivState,
   ivTitle,
   modeDetail,
+  needsStatus,
   parseLocal,
   relTime,
   shortDay,
@@ -62,7 +63,7 @@ const VIEWS: [View, string][] = [
   ['all', 'All'],
   ['today', 'Today'],
   ['upcoming', 'Upcoming'],
-  ['pending', 'Feedback pending'],
+  ['pending', 'Status / feedback pending'],
   ['done', 'Completed'],
   ['cx', 'Cancelled & no-show'],
 ];
@@ -275,12 +276,12 @@ function Dashboard({
     ["Today's interviews", today.length, `${today.filter((r) => r.s !== 'up').length} done · ${today.filter((r) => inProgress(r.v)).length} in progress`, () => goCal(now)],
     ['Upcoming', up.length, `${up.filter((r) => dayDiff(at(r)) <= 7).length} in the next 7 days`, () => goList('upcoming')],
     ['Completed', done.length, `${done.filter((r) => r.v.outcome === 'Selected' || r.v.outcome === 'Further round').length} cleared`, () => goList('done')],
-    ['Pending feedback', due.length, due.length ? `${due.filter(overdue).length} over 24 h` : 'all clear', () => goList('pending'), due.length ? 'warn' : ''],
+    ['Status / feedback pending', due.length, due.length ? `${due.filter(overdue).length} over 24 h` : 'all clear', () => goList('pending'), due.length ? 'warn' : ''],
     ['Cancelled / rescheduled', cx + rs + ns, `${cx} cancelled · ${rs} rescheduled · ${ns} no-show`, () => goList('cx')],
   ];
   const segs: [string, number, string][] = [
     ['Scheduled', up.length, SEG_COLOURS.up],
-    ['Feedback pending', due.length, SEG_COLOURS.due],
+    ['Status / feedback pending', due.length, SEG_COLOURS.due],
     ['Completed', done.length, SEG_COLOURS.done],
     ['Cancelled', cx, SEG_COLOURS.cx],
     ['No-show', ns, SEG_COLOURS.ns],
@@ -348,8 +349,8 @@ function Dashboard({
                   {inProgress(r.v) ? (
                     <Pill tone="teal">In progress</Pill>
                   ) : r.s === 'due' ? (
-                    <button type="button" className="btn sm" onClick={(e) => { e.stopPropagation(); act({ kind: 'feedback', interviewId: r.v.interviewId }); }}>
-                      Give feedback
+                    <button type="button" className="btn sm" onClick={(e) => { e.stopPropagation(); act(needsStatus(r.v) ? { kind: 'status', v: r.v } : { kind: 'feedback', interviewId: r.v.interviewId }); }}>
+                      {needsStatus(r.v) ? 'Update status' : 'Give feedback'}
                     </button>
                   ) : r.s === 'done' ? (
                     <RecPill value={r.v.outcome} />
@@ -412,8 +413,8 @@ function Dashboard({
                     </div>
                   </div>
                   {overdue(r) && <Pill tone="err">Overdue</Pill>}
-                  <button type="button" className="btn o sm" onClick={() => act({ kind: 'feedback', interviewId: r.v.interviewId, interviewerId: p.interviewerId })}>
-                    Feedback
+                  <button type="button" className="btn o sm" onClick={() => act(needsStatus(r.v) ? { kind: 'status', v: r.v } : { kind: 'feedback', interviewId: r.v.interviewId, interviewerId: p.interviewerId })}>
+                    {needsStatus(r.v) ? 'Update status' : 'Feedback'}
                   </button>
                 </div>
               ))}
@@ -594,9 +595,15 @@ function ListView({
                   </td>
                   <td className="rowacts" onClick={(e) => e.stopPropagation()}>
                     {!cx && s === 'due' && (
-                      <button type="button" className="ib hi" title="Give feedback" aria-label="Give feedback" onClick={() => act({ kind: 'feedback', interviewId: v.interviewId })}>
-                        <Icon name="message-plus" />
-                      </button>
+                      needsStatus(v) ? (
+                        <button type="button" className="ib hi" title="Update interview status" aria-label="Update interview status" onClick={() => act({ kind: 'status', v })}>
+                          <Icon name="list-checks" />
+                        </button>
+                      ) : (
+                        <button type="button" className="ib hi" title="Give feedback" aria-label="Give feedback" onClick={() => act({ kind: 'feedback', interviewId: v.interviewId })}>
+                          <Icon name="message-plus" />
+                        </button>
+                      )
                     )}
                     {!cx && s === 'up' && v.panel.every((p) => !p.submitted) && (
                       <button type="button" className="ib" title="Reschedule" aria-label="Reschedule" onClick={() => act({ kind: 'reschedule', v })}>
@@ -859,7 +866,7 @@ function CalendarView({
         <h3>{title}</h3>
         <span className="sp" />
         <div className="legend" style={{ paddingRight: 12 }}>
-          {[['Scheduled', SEG_COLOURS.up], ['Feedback pending', SEG_COLOURS.due], ['Completed', SEG_COLOURS.done], ['Cancelled', SEG_COLOURS.cx], ['No-show', SEG_COLOURS.ns]].map(([l, c]) => (
+          {[['Scheduled', SEG_COLOURS.up], ['Status / feedback pending', SEG_COLOURS.due], ['Completed', SEG_COLOURS.done], ['Cancelled', SEG_COLOURS.cx], ['No-show', SEG_COLOURS.ns]].map(([l, c]) => (
             <span key={l}>
               <i style={{ background: c }} />
               {l}

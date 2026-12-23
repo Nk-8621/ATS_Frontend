@@ -8,6 +8,7 @@ import { SidePanel } from '../../shared/components/side-panel/SidePanel';
 import type { CandidateProfile, Requisition } from '../../shared/models/common';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
+import { errorMessage } from '../../shared/helpers/errors';
 
 /*
   Add candidate (Concept 02 side panel), opened from Dashboard, Candidates, Screening & calling and a requisition.
@@ -15,8 +16,6 @@ import { useCurrentUser } from '../../shared/services/common/CurrentUserContext'
   professional details → PAN copy. The candidate lands in Screening & calling as "Not called".
   "Add candidate" opens the new candidate's page; "Save and add another" keeps the panel open.
 */
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export function AddCandidatePanel({
   requisitionId,
@@ -74,7 +73,7 @@ export function AddCandidatePanel({
         if (!failedUploads.length) setNotice({ kind: 'success', text: `${saved.fullName} added to ${req?.reqCode ?? 'the requisition'}. Add the next one.` });
       }
     } catch (err) {
-      setNotice({ kind: 'error', text: messageOf(err) });
+      setNotice({ kind: 'error', text: errorMessage(err) });
     } finally {
       setSaving(false);
     }
