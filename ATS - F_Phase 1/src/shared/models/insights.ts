@@ -34,6 +34,8 @@ export interface CandidateListItem {
   callbackAt: string | null;
   kekaPushedOn: string | null;
   createdOn: string;
+
+  isDeleted: boolean;
 }
 
 /** GET /api/candidates/{applicationId}: the candidate record page. */
@@ -105,7 +107,13 @@ export interface Report {
   from: string;
   to: string;
   funnel: CountItem[];
-  bySource: { sourceName: string; profiles: number; shortlisted: number; interviewed: number; joined: number }[];
+  bySource: {
+    sourceName: string;
+    profiles: number;
+    shortlisted: number;
+    interviewed: number;
+    joined: number;
+  }[];
   byRequisition: {
     requisitionId: number;
     reqCode: string;
@@ -120,7 +128,15 @@ export interface Report {
     joined: number;
     ageDays: number;
   }[];
-  interviews: { roundName: string; scheduled: number; completed: number; cancelled: number; noShow: number; selected: number; rejected: number }[];
+  interviews: {
+    roundName: string;
+    scheduled: number;
+    completed: number;
+    cancelled: number;
+    noShow: number;
+    selected: number;
+    rejected: number;
+  }[];
   byRecruiter: RecruiterSummary[];
 }
 

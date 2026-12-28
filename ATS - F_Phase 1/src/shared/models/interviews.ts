@@ -123,6 +123,7 @@ export interface Interviewer {
   pendingFeedback: number;
   averageRatingGiven: number | null;
   roundTypes: string[];
+  isActive: boolean;
 }
 
 export interface BusySlot {
@@ -186,4 +187,12 @@ export interface SaveScorecardRequest {
   strengths: string;
   improvements: string | null;
   comments: string;
+}
+
+/** Request body for POST /api/interview-panel. */
+export interface AddPanelMemberRequest {
+  fullName: string;
+  title: string | null;
+  department: string | null;
+  email: string | null;
 }

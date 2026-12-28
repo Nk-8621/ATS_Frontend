@@ -1,3 +1,4 @@
+
 /* ATS design system: Concept 02 (approved prototype). Light theme only, as approved. */
 :root {
   /* Concept 02 palette */
@@ -121,32 +122,23 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
 .page { flex: 1; min-width: 0; padding-bottom: 32px; }
 .page > :not(.ph):not(.cbar):not(.freeze) { margin-left: 24px; margin-right: 24px; }
 .page > .ph + *, .page > .freeze + * { margin-top: 16px; }
-/* Frozen page header + toolbar: stays under the suite bar while the data scrolls (FreezeTop). */
 .page:has(> .freeze) { padding-bottom: 16px; }
 .freeze { position: sticky; top: 48px; z-index: 12; background: #fff; box-shadow: 0 1px 0 var(--line), 0 2px 6px rgba(16, 32, 48, 0.06); }
-/* Under a frozen header the page's main table scrolls inside its own box (FreezeTop sets the box height to fit the
-   window), so its column headings stay at the top of the box and wide tables still scroll sideways. */
 .page:has(> .freeze) .ivpad > .sec:has(> table.dg),
 .page:has(> .freeze) .ivpad > .sec > :has(> table.dg) { overflow: auto; }
 .page:has(> .freeze) .ivpad > .sec:has(> * > table.dg) { overflow: visible; }
-/* The main table box is as wide as the frozen header band above it (edge to edge, no side gutter). */
 .page:has(> .freeze) > .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) { margin-left: 0; margin-right: 0; }
 .page:has(> .freeze) > .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) > .sec { border-radius: 0; }
-/* Tighter list screens: small gap under the header band, toolbar and first table column start at the same 8px inset. */
 .page:has(> .freeze) > .freeze + .ivpad:has(> .sec > table.dg, > .sec > * > table.dg) { margin-top: 8px; }
 .page:has(> .freeze):has(> .ivpad > .sec table.dg) > .freeze .cbar { padding-left: 8px; }
 .page:has(> .freeze) > .ivpad > .sec table.dg :is(th, td):first-child { padding-left: 8px; }
 
-/* Every screen runs to the window's right edge, with a thin 8px gap after the side menu. */
 main.page > .page:not(.ph):not(.cbar):not(.freeze) { margin-left: 8px; margin-right: 0; }
-/* List screens: the table box ends 8px above the bottom of the window. */
 main.page:has(> .page > .freeze) { padding-bottom: 0; }
 main.page > .page:has(> .freeze) { padding-bottom: 8px; }
-/* Every screen: the cards and tables are exactly as wide as the white header band above them. */
 .page .page > :not(.ph):not(.cbar):not(.freeze) { margin-left: 0; margin-right: 0; }
 .page .page > :is(.rec-body, .ivd-body) { padding-left: 0; padding-right: 0; }
 
-/* Thin scroll bars everywhere (Chrome / Edge; Firefox uses its thin style). */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #c3ccd6; border-radius: 3px; }
@@ -381,4 +373,18 @@ select.auto { width: auto; }
   .page > :not(.ph):not(.cbar) { margin-left: 12px; margin-right: 12px; }
   .ph { padding-left: 12px; padding-right: 12px; }
   .me .t { display: none; }
+}
+/* Interview panel Delete button */
+.panel-actions button.panel-delete,
+.panel-actions .btn.panel-delete {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  border: 1px solid #dc2626 !important;
+}
+
+.panel-actions button.panel-delete:hover,
+.panel-actions .btn.panel-delete:hover {
+  background-color: #b91c1c !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
 }

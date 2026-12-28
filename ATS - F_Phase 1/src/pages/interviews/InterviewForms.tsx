@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/ConfirmDialog';
@@ -5,7 +6,13 @@ import { Icon } from '../../shared/components/icon/Icon';
 import { PLANNED_TIP, PlannedChip } from '../../shared/components/planned/Planned';
 import { SidePanel } from '../../shared/components/side-panel/SidePanel';
 import { ApiError } from '../../shared/models/api-error';
-import type { BusySlot, InterviewDetail, InterviewListItem, Recommendation } from '../../shared/models/interviews';
+import type {
+  AddPanelMemberRequest,
+  BusySlot,
+  InterviewDetail,
+  InterviewListItem,
+  Recommendation,
+} from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
 import {
   CANCEL_REASONS,
@@ -224,6 +231,7 @@ export function CancelInterviewDialog({
   const [reason, setReason] = useState(reasons[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+
   const ok = async () => {
     setBusy(true);
     setError(undefined);
@@ -234,6 +242,7 @@ export function CancelInterviewDialog({
       setBusy(false);
     }
   };
+
   return (
     <ConfirmDialog
       title={noShow ? `Mark ${v.roundName} for ${v.candidateName} as no-show?` : `Cancel ${v.roundName} for ${v.candidateName}?`}
@@ -269,6 +278,7 @@ export function CancelInterviewDialog({
 /* ---------------------------------------------------------------- interview status */
 
 export type StatusChoice = 'held' | 'reschedule' | 'cancel' | 'noshow';
+
 const STATUS_CHOICES: { value: StatusChoice; label: string; hint: string }[] = [
   { value: 'held', label: 'Interview held', hint: 'Then add the panel feedback.' },
   { value: 'reschedule', label: 'Rescheduled', hint: 'Pick a new date and time.' },
@@ -293,6 +303,7 @@ export function InterviewStatusDialog({
   const [choice, setChoice] = useState<StatusChoice>('held');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+
   const ok = async () => {
     if (choice !== 'held') {
       onChoose(choice);
@@ -307,6 +318,7 @@ export function InterviewStatusDialog({
       setBusy(false);
     }
   };
+
   return (
     <ConfirmDialog title={`What happened in ${v.roundName} for ${v.candidateName}?`} confirmText={choice === 'held' ? 'Save and add feedback' : 'Continue'} busy={busy} onCancel={onClose} onConfirm={() => void ok()}>
       <p style={{ margin: '0 0 12px' }}>
@@ -359,7 +371,6 @@ export function ScorecardForm({
     const ex = detail.scorecards.find((s) => s.interviewerId === pid);
     setRatings(Object.fromEntries((ex?.ratings ?? []).map((r) => [r.criterion, r.rating])));
     setOverall(ex?.overallRating ?? 0);
-    // Older scorecards (Selected / Further round / On hold / Rejected) choose again on HR's scale.
     setRec(ex && isCurrentRecommendation(ex.recommendation) ? ex.recommendation : '');
     setStrengths(ex?.strengths ?? '');
     setImprove(ex?.improvements ?? '');
@@ -473,8 +484,7 @@ export function ScorecardForm({
         <h4>
           Ratings<span className="rq">*</span>
           <span className="mu" style={{ fontWeight: 400 }}>
-            {' '}
-            · 1 Poor – 5 Excellent
+            {' '}· 1 Poor – 5 Excellent
           </span>
         </h4>
         <Werr text={errors.ratings} />
@@ -554,6 +564,133 @@ export function ScorecardForm({
             </button>
           ))}
         </div>
+      </div>
+    </SidePanel>
+  );
+}
+
+/* ---------------------------------------------------------------- add panel member */
+
+export function AddPanelMemberForm({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [fullName, setFullName] = useState('');
+  const [title, setTitle] = useState('');
+  const [department, setDepartment] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const save = async () => {
+    if (!fullName.trim()) {
+      setError('Full name is required.');
+      return;
+    }
+
+    const request: AddPanelMemberRequest = {
+      fullName: fullName.trim(),
+      title: title.trim() || null,
+      department: department.trim() || null,
+      email: email.trim() || null,
+    };
+
+    setBusy(true);
+    setError(undefined);
+
+    try {
+      await interviewsService.addPanelMember(request);
+      onSaved();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SidePanel
+      title="Add panel member"
+      subtitle="Add a new interviewer to the interview panel."
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+            <Icon name="user-plus" size={15} />
+            {busy ? 'Saving…' : 'Add panel member'}
+          </button>
+        </div>
+      }
+    >
+      <div className="wsec">
+        <h4>Panel member details</h4>
+
+        <div className="fld">
+          <label htmlFor="panel-fullname">
+            Full name<span className="rq">*</span>
+          </label>
+          <input
+            id="panel-fullname"
+            className="inp"
+            type="text"
+            value={fullName}
+            maxLength={100}
+            placeholder="Enter full name"
+            onChange={(e) => setFullName(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+
+        <div className="fld">
+          <label htmlFor="panel-title">Job title</label>
+          <input
+            id="panel-title"
+            className="inp"
+            type="text"
+            value={title}
+            maxLength={100}
+            placeholder="Enter job title"
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+
+        <div className="fld">
+          <label htmlFor="panel-department">Department</label>
+          <input
+            id="panel-department"
+            className="inp"
+            type="text"
+            value={department}
+            maxLength={100}
+            placeholder="Enter department"
+            onChange={(e) => setDepartment(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+
+        <div className="fld">
+          <label htmlFor="panel-email">Email address</label>
+          <input
+            id="panel-email"
+            className="inp"
+            type="email"
+            value={email}
+            maxLength={254}
+            placeholder="Enter email address"
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+
+        <Werr text={error} />
       </div>
     </SidePanel>
   );
