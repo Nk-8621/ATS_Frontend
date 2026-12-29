@@ -444,7 +444,15 @@ export default function CallConsole() {
                             if (draft === undefined) return;
                             const v = draft.trim();
                             if (v === (r.remark ?? '').trim()) return;
-                            if (!v && r.remark && !window.confirm('Clear the remark? This removes the earlier remarks for this candidate.')) return;
+                            if (!v && r.remark && !window.confirm('Clear the remark? This removes the earlier remarks for this candidate.')) {
+                              // Cancel keeps the remark: show it again instead of the emptied box.
+                              setRemarkDraft((d) => {
+                                const n = { ...d };
+                                delete n[r.applicationId];
+                                return n;
+                              });
+                              return;
+                            }
                             void saveRow(r, { remark: v || null });
                           }}
                         />

@@ -1,3 +1,4 @@
+import { existingProfileNote } from '../../shared/helpers/profileNotice';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AtsScoreCell } from '../../shared/components/ats-score/AtsScoreCell';
 import { Banner } from '../../shared/components/banner/Banner';
@@ -183,7 +184,7 @@ export default function ProfilesPanel({
       setNotice(
         failedUploads.length
           ? { kind: 'error', text: `${saved.fullName} saved, but not uploaded: ${failedUploads.join('; ')}` }
-          : { kind: 'success', text: `${saved.fullName} ${editing ? 'updated' : `added to ${requisition.reqCode}`}.` },
+          : { kind: 'success', text: `${saved.fullName} ${editing ? 'updated' : `added to ${requisition.reqCode}`}.${editing ? '' : existingProfileNote(saved, true)}` },
       );
       resetForm(); // closes the pop-up
     } catch (err) {
@@ -348,7 +349,7 @@ export default function ProfilesPanel({
             onSaved?.();
             if (!another) {
               setAddingNew(false);
-              setNotice({ kind: 'success', text: `${saved.fullName} added to ${requisition.reqCode}.` });
+              setNotice({ kind: 'success', text: `${saved.fullName} added to ${requisition.reqCode}.${existingProfileNote(saved, true)}` });
             }
           }}
         />

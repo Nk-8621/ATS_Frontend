@@ -1,3 +1,4 @@
+import { statusChangeWarning } from '../../shared/helpers/requisitionStatus';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isInInterview } from '../../shared/constants/stages';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -64,6 +65,10 @@ export function nextActionLink(c: CandidateListItem): string {
   return `/candidates/${c.applicationId}`;
 }
 
+/** Interview Scheduled, Round 1, Round 2, HR Round and the client stages; Selected, Offered, Joined. */
+const INTERVIEW_STAGES = [3, 4, 5, 6, 11, 12, 13];
+const OFFER_STAGES = [7, 8, 9];
+
 export default function RequisitionPage() {
   const { requisitionId: idParam } = useParams();
   const requisitionId = Number(idParam);
@@ -128,6 +133,15 @@ export default function RequisitionPage() {
   const hasJd = req.hasJd ?? !!(jd && (jd.keySkills || jd.responsibilities || jd.experienceRequired));
 
   const changeStatus = async (s: RequisitionStatus) => {
+    // Counts from the profiles on screen (more current than the requisition list's numbers).
+    const live = {
+      ...req,
+      profiles: cands.length,
+      inInterview: cands.filter((c) => c.stageId !== null && INTERVIEW_STAGES.includes(c.stageId)).length,
+      offers: cands.filter((c) => c.stageId !== null && OFFER_STAGES.includes(c.stageId)).length,
+    };
+    const warning = statusChangeWarning(live, s);
+    if (warning && !window.confirm(warning)) return;
     try {
       const u = await requisitionsService.updateStatus(req.requisitionId, s);
       setReq((r) => (r ? { ...r, ...u } : u));

@@ -259,6 +259,8 @@ export default function JobDescriptionsPage() {
     e.preventDefault();
     if (!detail && !isNew) return;
     const found = validateJobDescription(form);
+    // A new requisition needs its JD file (testing feedback, 29 Dec). Existing ones may replace or keep theirs.
+    if (isNew && !file) found.file = 'Attach the JD file (PDF, DOC or DOCX).';
     const foundReq = isNew ? validateNewRequisition(reqForm, isHr) : {};
     if (Object.keys(found).length || Object.keys(foundReq).length) {
       setErrors(found);
@@ -700,7 +702,7 @@ export default function JobDescriptionsPage() {
                     onChange={(e) => setField('noticePeriod', e.target.value)}
                   />
                 </Field>
-                <Field label="JD file" hint="PDF, DOC, DOCX · up to 500 KB" htmlFor="jd-file" error={errors.file}>
+                <Field label="JD file" hint="PDF, DOC, DOCX · up to 500 KB" htmlFor="jd-file" error={errors.file} required={isNew}>
                   <input
                     id="jd-file"
                     ref={fileInput}
@@ -781,7 +783,9 @@ export default function JobDescriptionsPage() {
               <p className="mu">
                 {detail?.jdFile
                   ? `Attached file: ${detail.jdFile.fileName}. Choose a new file to replace it.`
-                  : 'Attach the JD file if you have one; the text above is what recruiters see.'}{' '}
+                  : isNew
+                    ? 'Attach the JD file; the text above is what recruiters see.'
+                    : 'Attach the JD file if you have one; the text above is what recruiters see.'}{' '}
                 Key skills or responsibilities is required.
               </p>
             </>

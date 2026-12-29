@@ -38,8 +38,9 @@ export function trackerCounts(rows: StatusTrackerRow[]): TrackerCounts {
     screened: rows.filter((r) => r.screeningStatus !== 'Pending').length,
     called: rows.filter((r) => r.callStatus !== 'Not called').length,
     scheduled: rows.filter((r) => step(r) >= 0).length,
-    selected: rows.filter((r) => step(r) >= 5).length,
-    offered: rows.filter((r) => step(r) >= 6).length,
-    onboarded: rows.filter((r) => step(r) >= 7).length,
+    // PIPELINE_STEPS indexes: Selected 6, Offered 7, Joined 8 (HR Round, at 5, is not yet selected)
+    selected: rows.filter((r) => step(r) >= 6).length,
+    offered: rows.filter((r) => step(r) >= 7).length,
+    onboarded: rows.filter((r) => step(r) >= 8).length,
   };
 }

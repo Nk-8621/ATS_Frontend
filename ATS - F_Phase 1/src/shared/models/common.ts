@@ -126,6 +126,10 @@ export interface CandidateProfile {
   createdOn: string; // ISO, UTC
   /** Latest ATS score state; null if never requested. */
   atsScore?: AtsScore | null;
+  /** Only on add: the person was already saved (same mobile or email), so their saved profile was added (29 Dec). */
+  existingProfile?: boolean;
+  /** Only on add of an existing profile: the other requisitions they are on. */
+  otherRequisitions?: string[] | null;
 }
 
 /* ---------- ATS score (Nandakishore) ---------- */

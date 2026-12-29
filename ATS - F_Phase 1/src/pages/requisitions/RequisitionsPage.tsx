@@ -1,3 +1,4 @@
+import { hireTypeText, statusChangeWarning } from '../../shared/helpers/requisitionStatus';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
@@ -83,6 +84,8 @@ export default function RequisitionsPage() {
     setRows((r) => r.map((x) => (x.requisitionId === updated.requisitionId ? { ...x, ...updated } : x)));
 
   const onStatusChange = async (row: Requisition, status: RequisitionStatus) => {
+    const warning = statusChangeWarning(row, status);
+    if (warning && !window.confirm(warning)) return;
     setNotice(null);
     try {
       replaceRow(await requisitionsService.updateStatus(row.requisitionId, status));
@@ -95,7 +98,7 @@ export default function RequisitionsPage() {
   const searched = useMemo(() => {
     const n = q.trim().toLowerCase();
     return n
-      ? rows.filter((r) => `${r.reqCode} ${r.title} ${r.clientName ?? ''} ${r.recruiterName} ${r.location}`.toLowerCase().includes(n))
+      ? rows.filter((r) => `${r.reqCode} ${r.title} ${r.clientName ?? ''} ${r.recruiterName} ${r.location} ${hireTypeText(r.hireType)}`.toLowerCase().includes(n))
       : rows;
   }, [rows, q]);
   const count = (p: Pivot) => (p === 'all' ? rows.length : rows.filter((r) => r.status === p).length);

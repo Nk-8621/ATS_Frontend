@@ -1,3 +1,4 @@
+import { existingProfileNote } from '../../shared/helpers/profileNotice';
 import { useEffect, useState } from 'react';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Field } from '../../shared/components/field/Field';
@@ -70,7 +71,7 @@ export function AddCandidatePanel({
       onAdded(saved, another);
       if (another) {
         form.reset(true);
-        if (!failedUploads.length) setNotice({ kind: 'success', text: `${saved.fullName} added to ${req?.reqCode ?? 'the requisition'}. Add the next one.` });
+        if (!failedUploads.length) setNotice({ kind: 'success', text: `${saved.fullName} added to ${req?.reqCode ?? 'the requisition'}.${existingProfileNote(saved, true)} Add the next one.` });
       }
     } catch (err) {
       setNotice({ kind: 'error', text: errorMessage(err) });

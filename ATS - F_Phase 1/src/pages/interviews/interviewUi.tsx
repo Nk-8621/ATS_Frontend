@@ -34,7 +34,7 @@ export const LOCATIONS = [
 export const RECOMMENDATIONS: { value: Recommendation; tone: PillTone; text: string }[] = [
   { value: 'Strongly Recommend', tone: 'ok', text: 'Strong fit. Move ahead with confidence.' },
   { value: 'Recommend', tone: 'info', text: 'Clears this round. Continue to the next step.' },
-  { value: 'Not Recommend', tone: 'err', text: 'Not a fit. Stop the process.' },
+  { value: 'Not Recommend', tone: 'err', text: 'Not a fit. The candidate moves to Rejected.' },
 ];
 /** Feedback given before 23 Dec. */
 const LEGACY_TONES: Record<LegacyRecommendation, PillTone> = { Selected: 'ok', 'Further round': 'info', 'On hold': 'warn', Rejected: 'err' };

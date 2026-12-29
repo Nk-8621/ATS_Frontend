@@ -31,4 +31,8 @@ describe('trackerCounts', () => {
     ]);
     expect(c).toEqual({ screened: 3, called: 3, scheduled: 2, selected: 1, offered: 1, onboarded: 1 });
   });
+  it('does not count the HR Round as selected, nor Selected as offered', () => {
+    const c = trackerCounts([row('Connected', 'Shortlisted', 'HR Round'), row('Connected', 'Shortlisted', 'Selected')]);
+    expect(c).toMatchObject({ scheduled: 2, selected: 1, offered: 0, onboarded: 0 });
+  });
 });

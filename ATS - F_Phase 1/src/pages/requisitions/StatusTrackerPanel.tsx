@@ -1,26 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '../../shared/components/banner/Banner';
 import { Loading } from '../../shared/components/loading/Loading';
-import { CALL_STATUSES, SCREENING_STATUSES } from '../../shared/constants/statuses';
 import { formatDate } from '../../shared/helpers/dates';
 import { overallStatus, trackerCounts } from '../../shared/helpers/statusTracker';
-import type { PipelineStage, Requisition, StatusTrackerRow, UpdateTrackerRequest } from '../../shared/models/common';
-import { pipelineService } from '../../shared/services/api/pipeline.service';
+import type { Requisition, StatusTrackerRow } from '../../shared/models/common';
 import { statusTrackerService } from '../../shared/services/api/statusTracker.service';
 import { errorMessage } from '../../shared/helpers/errors';
 
 /*
-  Requisitions → Profiles → Status tracker (shown under the Profiles card, as in the management prototype):
-  every candidate on the requisition with calling, screening and interview/offer stage in one place.
-  Each dropdown saves straight away. Candidates who joined can be pushed to KEKA for onboarding.
+  Requisitions → Status tracker: every candidate on the requisition with calling, screening and interview/offer stage
+  in one place (read-only overview, 29 Dec). Statuses are changed on Screening & calling and the Interview pipeline,
+  where the stage rules apply. Candidates who joined can be pushed to KEKA for onboarding.
 */
 
 const JOINED = 'Joined';
-const SHORTLISTED = 'Shortlisted';
 
 export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { requisition: Requisition; refreshKey?: number }) {
   const [rows, setRows] = useState<StatusTrackerRow[]>([]);
-  const [stages, setStages] = useState<PipelineStage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -30,9 +26,7 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [list, stageList] = await Promise.all([statusTrackerService.list(requisitionId), pipelineService.stages()]);
-      setRows(list);
-      setStages(stageList);
+      setRows(await statusTrackerService.list(requisitionId));
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally {
@@ -61,7 +55,6 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
       setBusyId(null);
     }
   };
-  const update = (r: StatusTrackerRow, body: UpdateTrackerRequest) => run(r, () => statusTrackerService.update(r.applicationId, body));
 
   const x = trackerCounts(rows);
   const chips: [string, number][] = [
@@ -72,8 +65,6 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
     ['Offered', x.offered],
     ['Onboarded', x.onboarded],
   ];
-  // A candidate not yet in the pipeline shows the first stage (Shortlisted), as in the prototype.
-  const firstStageId = stages.find((s) => s.name === SHORTLISTED)?.stageId ?? stages[0]?.stageId;
 
   return (
     <section className="card sc">
@@ -124,48 +115,9 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
                 return (
                   <tr key={r.applicationId}>
                     <td>{r.candidateName}</td>
-                    <td>
-                      <select
-                        aria-label={`Calling status of ${r.candidateName}`}
-                        value={r.callStatusId}
-                        disabled={busy}
-                        onChange={(e) => void update(r, { callStatusId: Number(e.target.value) })}
-                      >
-                        {CALL_STATUSES.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <select
-                        aria-label={`Screening of ${r.candidateName}`}
-                        value={r.screeningStatusId}
-                        disabled={busy}
-                        onChange={(e) => void update(r, { screeningStatusId: Number(e.target.value) })}
-                      >
-                        {SCREENING_STATUSES.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <select
-                        aria-label={`Stage of ${r.candidateName}`}
-                        value={r.stageId ?? firstStageId ?? ''}
-                        disabled={busy || stages.length === 0}
-                        onChange={(e) => void update(r, { stageId: Number(e.target.value) })}
-                      >
-                        {stages.map((s) => (
-                          <option key={s.stageId} value={s.stageId}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
+                    <td>{r.callStatus}</td>
+                    <td>{r.screeningStatus}</td>
+                    <td>{r.stageName ?? <span className="mu">–</span>}</td>
                     <td>
                       <b>{overallStatus(r)}</b>
                     </td>
@@ -196,8 +148,7 @@ export default function StatusTrackerPanel({ requisition, refreshKey = 0 }: { re
       )}
 
       <p className="mu">
-        Changing a status here updates the calling tracker, interview pipeline and dashboards. Moving a candidate to an interview or
-        offer stage marks them Shortlisted automatically.
+        Calling and screening are updated on Screening &amp; calling; interview and offer stages on the Interview pipeline.
       </p>
     </section>
   );

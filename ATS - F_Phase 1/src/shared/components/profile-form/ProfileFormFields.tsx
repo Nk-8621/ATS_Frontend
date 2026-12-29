@@ -50,7 +50,7 @@ export function ProfileFormFields({
       <fieldset className={`fs${resumeFirst && !form.started ? ' fs-start' : ''}`}>
         <legend className="fs-t">{resumeFirst && !form.started ? 'Start with the resume' : 'Resume'}</legend>
         {resumeFirst && !form.started && <p className="mu fs-note">Upload the resume and we will read the candidate&apos;s details from it. You can edit everything before saving.</p>}
-        <Field label="Resume" hint={`PDF, DOC or DOCX · up to 500 KB${current?.resume ? ` · now: ${current.resume} (choose a file only to replace it)` : ''}`} htmlFor={id('resume')} error={errors.resume}>
+        <Field label="Resume" hint={`PDF, DOC or DOCX · up to 500 KB${current?.resume ? ` · now: ${current.resume} (choose a file only to replace it)` : ''}`} htmlFor={id('resume')} error={errors.resume} required={!current}>
           <input
             id={id('resume')}
             ref={form.resumeInput}

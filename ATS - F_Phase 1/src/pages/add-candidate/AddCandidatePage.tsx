@@ -1,3 +1,4 @@
+import { existingProfileNote } from '../../shared/helpers/profileNotice';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
@@ -69,7 +70,7 @@ export default function AddCandidatePage() {
       setNotice(
         failedUploads.length
           ? { kind: 'error', text: `${saved.fullName} added to ${requisition.reqCode}, but not uploaded: ${failedUploads.join('; ')}` }
-          : { kind: 'success', text: `${saved.fullName} added to ${requisition.reqCode} ${requisition.title}.` },
+          : { kind: 'success', text: `${saved.fullName} added to ${requisition.reqCode} ${requisition.title}.${existingProfileNote(saved, true)}` },
       );
       form.reset(true); // keep the requisition and source for the next candidate
     } catch (err) {

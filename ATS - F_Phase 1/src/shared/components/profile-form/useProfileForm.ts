@@ -136,6 +136,8 @@ export function useProfileForm() {
    */
   const save = async (requisitionId: number, candidateId: number | null): Promise<SaveProfileResult> => {
     const found = validateProfile(values);
+    // Adding a candidate needs the resume (testing feedback, 29 Dec); extracting from it stays optional. PAN stays optional.
+    if (!candidateId && !resume) found.resume = 'Attach the resume (PDF, DOC or DOCX).';
     if (Object.keys(found).length) {
       setErrors(found);
       return { ok: false };

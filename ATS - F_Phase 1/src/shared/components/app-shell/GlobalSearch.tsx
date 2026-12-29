@@ -1,3 +1,4 @@
+import { hireTypeText } from '../../helpers/requisitionStatus';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Requisition } from '../../models/common';
@@ -25,7 +26,7 @@ function matchCandidate(c: CandidateListItem, q: string, qDigits: string) {
 }
 
 function matchRequisition(r: Requisition, q: string) {
-  return [r.title, r.reqCode, r.location, r.clientName, r.recruiterName].some((v) => norm(v).includes(q));
+  return [r.title, r.reqCode, r.location, r.clientName, r.recruiterName, hireTypeText(r.hireType)].some((v) => norm(v).includes(q));
 }
 
 /**
