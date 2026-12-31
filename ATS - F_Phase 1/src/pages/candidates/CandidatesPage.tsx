@@ -4,12 +4,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Banner } from '../../shared/components/banner/Banner';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/ConfirmDialog';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
 import { FreezeTop } from '../../shared/components/freeze-top/FreezeTop';
 import { Pill, type PillTone } from '../../shared/components/pill/Pill';
 import { PlannedButton } from '../../shared/components/planned/Planned';
+import { useToast } from '../../shared/components/toast/Toast';
 import { formatDate } from '../../shared/helpers/dates';
 import type { Requisition, UserSummary } from '../../shared/models/common';
 import type { CandidateListItem } from '../../shared/models/insights';
@@ -65,6 +67,10 @@ export default function CandidatesPage() {
   const [req, setReq] = useState('');
   const [q, setQ] = useState(params.get('q') ?? '');
   const [action, setAction] = useState<IvAction | null>(null);
+  const toast = useToast();
+  // Candidate added by mistake: deleted from that requisition after a confirm (Sameer, 28 Dec).
+  const [deleting, setDeleting] = useState<CandidateListItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,6 +83,21 @@ export default function CandidatesPage() {
       setLoading(false);
     }
   }, [recruiter, req]);
+
+  const deleteCandidate = async () => {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await insightsService.deleteCandidate(deleting.applicationId);
+      setItems((all) => all.filter((x) => x.applicationId !== deleting.applicationId));
+      toast(`${deleting.fullName} deleted from ${deleting.reqCode}`);
+      setDeleting(null);
+    } catch (e) {
+      toast(errorText(e), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (user) void load();
@@ -244,6 +265,7 @@ export default function CandidatesPage() {
                                 : { label: 'Schedule interview', icon: 'calendar-plus', disabledReason: 'Shortlist the candidate first' },
                               { label: 'Open requisition', icon: 'briefcase', onSelect: () => navigate(`/requisitions/${c.requisitionId}`) },
                               { label: 'Send email', icon: 'send', planned: true },
+                              { label: 'Delete candidate', icon: 'trash-2', danger: true, separator: true, onSelect: () => setDeleting(c) },
                             ]}
                           />
                         </td>
@@ -278,6 +300,22 @@ export default function CandidatesPage() {
             if (!another) navigate(`/candidates/${saved.applicationId}`);
           }}
         />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${deleting.fullName}?`}
+          confirmText="Delete candidate"
+          danger
+          busy={deleteBusy}
+          onCancel={() => {
+            if (!deleteBusy) setDeleting(null);
+          }}
+          onConfirm={() => void deleteCandidate()}
+        >
+          {deleting.fullName} will be removed from {deleting.reqCode} and from every list. Open interviews on this requisition
+          are cancelled. Their other requisitions are not affected. If they are added to {deleting.reqCode} again, the profile
+          starts from the beginning (Not called, Pending).
+        </ConfirmDialog>
       )}
     </div>
   );

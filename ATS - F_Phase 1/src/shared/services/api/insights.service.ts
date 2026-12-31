@@ -12,6 +12,7 @@ import { mockDelay } from './mock/mockStore';
   GET  /api/candidates/{applicationId}                       -> CandidateDetail (candidate record page)
   GET  /api/candidates/{applicationId}/track                 -> TrackEvent[] (complete track, newest first)
   POST /api/applications/{applicationId}/keka-pushed         -> CandidateListItem (manual: entered in KEKA)
+  DELETE /api/candidates/{applicationId}                     -> 204 (candidate added by mistake; soft delete)
   GET  /api/kpis[?month=yyyy-MM]                             -> RecruiterKpi[]
   PUT  /api/kpis/targets <- { targets: [{ recruiterUserId, kpiCode, targetValue }] } -> RecruiterKpi[]
   GET  /api/dashboard[?recruiterUserId=]                     -> Dashboard
@@ -34,6 +35,7 @@ const live = {
   candidate: (applicationId: number) => httpService.get<CandidateDetail>(apis.candidate(applicationId)),
   track: (applicationId: number) => httpService.get<TrackEvent[]>(apis.candidateTrack(applicationId)),
   markKekaPushed: (applicationId: number) => httpService.post<CandidateListItem>(apis.kekaPushed(applicationId), {}),
+  deleteCandidate: (applicationId: number) => httpService.delete<void>(apis.candidate(applicationId)),
   kpis: (month?: string) => httpService.get<RecruiterKpi[]>(`${apis.kpis}${qs({ month })}`),
   saveKpiTargets: (targets: { recruiterUserId: number; kpiCode: string; targetValue: number | null }[]) =>
     httpService.put<RecruiterKpi[]>(apis.kpiTargets, { targets }),
@@ -68,6 +70,7 @@ const mock: typeof live = {
   candidate: unavailable,
   track: empty,
   markKekaPushed: unavailable,
+  deleteCandidate: unavailable,
   kpis: empty,
   saveKpiTargets: unavailable,
   dashboard: async () => {

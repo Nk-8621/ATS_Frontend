@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ActionMenu } from '../../shared/components/action-menu/ActionMenu';
 import { Avatar } from '../../shared/components/avatar/Avatar';
 import { Banner } from '../../shared/components/banner/Banner';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/ConfirmDialog';
 import { Icon } from '../../shared/components/icon/Icon';
 import { Loading } from '../../shared/components/loading/Loading';
 import { PageHeader } from '../../shared/components/page-header/PageHeader';
@@ -17,6 +18,7 @@ import { isRejectedOutcome } from '../../shared/helpers/stageRules';
 import { usersService } from '../../shared/services/api/users.service';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { InterviewActionHost, interviewMenu, type IvAction } from './InterviewActions';
+import { AddPanelMemberForm } from './InterviewForms';
 import {
   AvatarStack,
   DOW,
@@ -98,6 +100,9 @@ export default function InterviewsPage() {
   const [view, setView] = useState<View>('all');
   const [calMode, setCalMode] = useState<'day' | 'week' | 'month'>('week');
   const [anchor, setAnchor] = useState(() => new Date());
+  const [addingMember, setAddingMember] = useState(false);
+  const [removingMember, setRemovingMember] = useState<Interviewer | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,6 +124,21 @@ export default function InterviewsPage() {
   useEffect(() => {
     if (user) void load();
   }, [user, load]);
+
+  const removeMember = async () => {
+    if (!removingMember || removeBusy) return;
+    setRemoveBusy(true);
+    try {
+      await interviewsService.deletePanelMember(removingMember.interviewerId);
+      toast(`${removingMember.fullName} removed from the panel`);
+      setRemovingMember(null);
+      await load();
+    } catch (e) {
+      toast(errorText(e), 'error');
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
   useEffect(() => {
     if (isHr) usersService.recruiters().then(setRecruiters).catch(() => setRecruiters([]));
   }, [isHr]);
@@ -236,12 +256,39 @@ export default function InterviewsPage() {
             {tab === 'fb' && <FeedbackView rows={rows} open={open} act={setAction} />}
             {tab === 'panel' && (
               <PanelView panel={panel} schedule={(id) => setAction({ kind: 'schedule', preset: { interviewerId: id } })}
-                calendar={(id) => { setPid(String(id)); setCalMode('week'); setTab('cal'); }} />
+                calendar={(id) => { setPid(String(id)); setCalMode('week'); setTab('cal'); }}
+                onAdd={() => setAddingMember(true)} onRemove={setRemovingMember} />
             )}
           </>
         )}
       </div>
       <InterviewActionHost action={action} onClose={() => setAction(null)} onDone={() => void load()} />
+      {addingMember && (
+        <AddPanelMemberForm
+          onClose={() => setAddingMember(false)}
+          onSaved={() => {
+            setAddingMember(false);
+            toast('Panel member added');
+            void load();
+          }}
+        />
+      )}
+      {removingMember && (
+        <ConfirmDialog
+          title={`Remove ${removingMember.fullName} from the panel?`}
+          confirmText="Remove"
+          danger
+          busy={removeBusy}
+          onCancel={() => {
+            if (!removeBusy) setRemovingMember(null);
+          }}
+          onConfirm={() => void removeMember()}
+        >
+          {removingMember.fullName} can no longer be chosen for new interviews. Past interviews and scorecards are kept.
+          {removingMember.upcoming > 0 &&
+            ` They are on ${removingMember.upcoming} upcoming interview${removingMember.upcoming === 1 ? '' : 's'}; those stay booked, so reschedule them if needed.`}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -1045,7 +1092,15 @@ function FeedbackView({ rows, open, act }: { rows: Row[]; open: (v: InterviewLis
 
 /* ---------------------------------------------------------------- panel */
 
-function PanelView({ panel, schedule, calendar }: { panel: Interviewer[]; schedule: (id: number) => void; calendar: (id: number) => void }) {
+function PanelView({
+  panel, schedule, calendar, onAdd, onRemove,
+}: {
+  panel: Interviewer[];
+  schedule: (id: number) => void;
+  calendar: (id: number) => void;
+  onAdd: () => void;
+  onRemove: (member: Interviewer) => void;
+}) {
   return (
     <section className="sec">
       <div className="sec-h">
@@ -1054,7 +1109,10 @@ function PanelView({ panel, schedule, calendar }: { panel: Interviewer[]; schedu
           ({panel.length})
         </span>
         <span className="sp" />
-        <PlannedButton icon="user-plus">Add panel member</PlannedButton>
+        <button type="button" className="btn o" onClick={onAdd}>
+          <Icon name="user-plus" size={15} />
+          Add panel member
+        </button>
         <PlannedButton icon="calendar">Sync availability</PlannedButton>
       </div>
       <div className="sc">
@@ -1107,6 +1165,9 @@ function PanelView({ panel, schedule, calendar }: { panel: Interviewer[]; schedu
                   <button type="button" className="btn o sm" onClick={() => calendar(p.interviewerId)}>
                     <Icon name="calendar" size={14} />
                     Calendar
+                  </button>{' '}
+                  <button type="button" className="btn o sm" title="Remove from the panel" aria-label={`Remove ${p.fullName} from the panel`} onClick={() => onRemove(p)}>
+                    <Icon name="trash-2" size={14} />
                   </button>
                 </td>
               </tr>
@@ -1121,7 +1182,7 @@ function PanelView({ panel, schedule, calendar }: { panel: Interviewer[]; schedu
           </tbody>
         </table>
       </div>
-      <div className="h-note">Managing the panel list belongs with user administration (planned).</div>
+      <div className="h-note">Removed panel members stay on their past interviews and scorecards.</div>
     </section>
   );
 }

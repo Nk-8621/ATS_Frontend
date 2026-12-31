@@ -34,6 +34,8 @@ export interface CandidateListItem {
   callbackAt: string | null;
   kekaPushedOn: string | null;
   createdOn: string;
+  /** Always false in lists: deleted candidates are left out by the API. */
+  isDeleted?: boolean;
 }
 
 /** GET /api/candidates/{applicationId}: the candidate record page. */

@@ -2,6 +2,7 @@ import { environment } from '../../../environments/environment';
 import { apis } from '../../constants/apiCodes';
 import { ApiError } from '../../models/api-error';
 import type {
+  AddPanelMemberRequest,
   BusySlot,
   Criterion,
   InterviewDetail,
@@ -23,6 +24,8 @@ import { mockDelay } from './mock/mockStore';
   GET  /api/interviews/busy?date=yyyy-MM-dd                  -> BusySlot[]
   GET  /api/interviews/criteria?roundType=&applicationId=    -> Criterion[]
   GET  /api/interview-panel                                  -> Interviewer[]
+  POST /api/interview-panel            <- AddPanelMemberRequest -> Interviewer
+  DELETE /api/interview-panel/{interviewerId}                -> 204 (removed from the panel; kept on past interviews)
   POST /api/interviews                 <- SaveInterviewRequest -> InterviewDetail
   PUT  /api/interviews/{id}            <- SaveInterviewRequest -> InterviewDetail
   POST /api/interviews/{id}/reschedule <- RescheduleRequest    -> InterviewDetail
@@ -46,6 +49,8 @@ const live = {
   criteria: (roundType: string, applicationId: number) =>
     httpService.get<Criterion[]>(`${apis.interviewCriteria}${qs({ roundType, applicationId })}`),
   panel: () => httpService.get<Interviewer[]>(apis.interviewPanel),
+  addPanelMember: (body: AddPanelMemberRequest) => httpService.post<Interviewer>(apis.interviewPanel, body),
+  deletePanelMember: (interviewerId: number) => httpService.delete<void>(`${apis.interviewPanel}/${interviewerId}`),
   schedule: (body: SaveInterviewRequest) => httpService.post<InterviewDetail>(apis.interviews, body),
   update: (interviewId: number, body: SaveInterviewRequest) => httpService.put<InterviewDetail>(apis.interview(interviewId), body),
   reschedule: (interviewId: number, body: RescheduleRequest) => httpService.post<InterviewDetail>(apis.interviewReschedule(interviewId), body),
@@ -73,6 +78,8 @@ const mock: typeof live = {
   busy: empty,
   criteria: empty,
   panel: empty,
+  addPanelMember: unavailable,
+  deletePanelMember: unavailable,
   schedule: unavailable,
   update: unavailable,
   reschedule: unavailable,

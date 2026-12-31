@@ -118,6 +118,8 @@ export interface Interviewer {
   fullName: string;
   title: string | null;
   department: string | null;
+  /** False for a panel member who was removed (the panel list shows active members only). */
+  isActive?: boolean;
   thisWeek: number;
   upcoming: number;
   pendingFeedback: number;
@@ -170,6 +172,13 @@ export interface SaveInterviewRequest {
   panelNote: string | null;
   interviewerIds: number[];
   moveToInterviewScheduled: boolean;
+}
+
+export interface AddPanelMemberRequest {
+  fullName: string;
+  title: string | null;
+  department: string | null;
+  email: string | null;
 }
 
 export interface RescheduleRequest {

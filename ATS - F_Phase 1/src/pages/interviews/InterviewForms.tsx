@@ -5,7 +5,7 @@ import { Icon } from '../../shared/components/icon/Icon';
 import { PLANNED_TIP, PlannedChip } from '../../shared/components/planned/Planned';
 import { SidePanel } from '../../shared/components/side-panel/SidePanel';
 import { ApiError } from '../../shared/models/api-error';
-import type { BusySlot, InterviewDetail, InterviewListItem, Recommendation } from '../../shared/models/interviews';
+import type { AddPanelMemberRequest, BusySlot, InterviewDetail, InterviewListItem, Recommendation } from '../../shared/models/interviews';
 import { interviewsService } from '../../shared/services/api/interviews.service';
 import {
   CANCEL_REASONS,
@@ -554,6 +554,75 @@ export function ScorecardForm({
             </button>
           ))}
         </div>
+      </div>
+    </SidePanel>
+  );
+}
+
+/* ---------------------------------------------------------------- add panel member (Sameer, 28 Dec) */
+
+export function AddPanelMemberForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [fullName, setFullName] = useState('');
+  const [title, setTitle] = useState('');
+  const [department, setDepartment] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const save = async () => {
+    if (!fullName.trim()) return setError('Enter the panel member\'s name.');
+    const request: AddPanelMemberRequest = {
+      fullName: fullName.trim(),
+      title: title.trim() || null,
+      department: department.trim() || null,
+      email: email.trim() || null,
+    };
+    setBusy(true);
+    setError(undefined);
+    try {
+      await interviewsService.addPanelMember(request);
+      onSaved();
+    } catch (e) {
+      setError(e instanceof ApiError && Object.values(e.fieldErrors)[0]?.[0] ? Object.values(e.fieldErrors)[0][0] : errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SidePanel
+      title="Add panel member"
+      subtitle="A new interviewer for the interview panel"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <button type="button" className="btn" disabled={busy} onClick={() => void save()}>
+          <Icon name="user-plus" size={15} />
+          {busy ? 'Saving…' : 'Add panel member'}
+        </button>
+      }
+    >
+      <div className="wsec">
+        <h4>Panel member details</h4>
+        <div className="fld">
+          <label htmlFor="pm-name">
+            Full name<span className="rq">*</span>
+          </label>
+          <input id="pm-name" className="inp" type="text" value={fullName} maxLength={100} disabled={busy} onChange={(e) => setFullName(e.target.value)} />
+        </div>
+        <div className="fld">
+          <label htmlFor="pm-title">Job title</label>
+          <input id="pm-title" className="inp" type="text" value={title} maxLength={100} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className="fld">
+          <label htmlFor="pm-dept">Department</label>
+          <input id="pm-dept" className="inp" type="text" value={department} maxLength={100} disabled={busy} onChange={(e) => setDepartment(e.target.value)} />
+        </div>
+        <div className="fld">
+          <label htmlFor="pm-email">Email</label>
+          <input id="pm-email" className="inp" type="email" value={email} maxLength={254} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <Werr text={error} />
       </div>
     </SidePanel>
   );

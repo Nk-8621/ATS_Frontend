@@ -110,6 +110,7 @@ export const httpService = {
   put: <T>(path: string, body: unknown) => sendJson<T>('PUT', path, body),
   post: <T>(path: string, body: unknown) => sendJson<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => sendJson<T>('PATCH', path, body),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   postFile: <T>(path: string, file: File, fieldName = 'file') => {
     const form = new FormData();
     form.append(fieldName, file);

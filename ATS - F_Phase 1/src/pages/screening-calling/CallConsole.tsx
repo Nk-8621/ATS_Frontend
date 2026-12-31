@@ -20,6 +20,7 @@ import { profilesService } from '../../shared/services/api/profiles.service';
 import { requisitionsService } from '../../shared/services/api/requisitions.service';
 import { screeningCallingService } from '../../shared/services/api/screeningCalling.service';
 import { usersService } from '../../shared/services/api/users.service';
+import { callMoveBlockedReason, canMoveCall } from '../../shared/helpers/callStatusRules';
 import { useCurrentUser } from '../../shared/services/common/CurrentUserContext';
 import { errorMessage } from '../../shared/helpers/errors';
 
@@ -33,9 +34,9 @@ import { errorMessage } from '../../shared/helpers/errors';
 */
 
 const CALLS: { id: number; name: string; tone: 'o-ok' | 'o-err' | 'o-warn' | 'o-gray' | 'o-teal' }[] = [
-  { id: 2, name: 'Connected', tone: 'o-ok' },
   { id: 3, name: 'Not reachable', tone: 'o-gray' },
   { id: 4, name: 'Call back', tone: 'o-warn' },
+  { id: 2, name: 'Connected', tone: 'o-ok' },
   { id: 5, name: 'Interested', tone: 'o-teal' },
   { id: 6, name: 'Not interested', tone: 'o-err' },
 ];
@@ -393,9 +394,9 @@ export default function CallConsole() {
                       </td>
                       <td>
                         <select className="inline-sel" aria-label={`Call status of ${r.candidateName}`} value={callId} disabled={busy} onChange={(e) => void saveRow(r, { call: Number(e.target.value) })}>
-                          <option value={1}>Not called</option>
+                          <option value={1} disabled={!canMoveCall(callId, 1, isHr)}>Not called</option>
                           {CALLS.map((c) => (
-                            <option key={c.id} value={c.id}>
+                            <option key={c.id} value={c.id} disabled={!canMoveCall(callId, c.id, isHr)}>
                               {c.name}
                             </option>
                           ))}
@@ -592,7 +593,15 @@ export default function CallConsole() {
                     </label>
                     <div className="seg wide">
                       {CALLS.map((c) => (
-                        <button key={c.id} type="button" className={call === c.id ? `on ${c.tone}` : ''} aria-pressed={call === c.id} onClick={() => setCall(c.id)}>
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={call === c.id ? `on ${c.tone}` : ''}
+                          aria-pressed={call === c.id}
+                          disabled={!canMoveCall(CALL_ID[sel.callStatus] ?? 1, c.id, isHr)}
+                          title={callMoveBlockedReason(CALL_ID[sel.callStatus] ?? 1, c.id, isHr)}
+                          onClick={() => setCall(c.id)}
+                        >
                           {c.name}
                         </button>
                       ))}
